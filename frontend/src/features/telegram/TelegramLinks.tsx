@@ -4,6 +4,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { telegramApi, LinkTokenRead } from "../../api/telegram";
 import { adminApi, UserRead } from "../../api/admin";
 import { doctorsApi, DoctorRead } from "../../api/doctors";
+import { fetchFeatureFlags } from "../../api/featureFlags";
 import { useToast } from "../../components/Toast";
 import { useAuth } from "../../context/AuthContext";
 
@@ -79,6 +80,10 @@ export function TelegramLinks() {
   const [showTokenSection, setShowTokenSection] = useState(false);
 
   // --- Queries ---
+  const { data: featureFlags } = useQuery({
+    queryKey: ["feature-flags"],
+    queryFn: fetchFeatureFlags,
+  });
   const { data: users } = useQuery({
     queryKey: ["telegram-linkable-users", isSuperadmin],
     queryFn: async () => {
@@ -178,6 +183,12 @@ export function TelegramLinks() {
           <h2>Telegram — Vinculos de usuario</h2>
         </div>
       </div>
+
+      {featureFlags?.telegram_communications === false && (
+        <p role="status" style={{ padding: "12px 16px", background: "#fef3c7", color: "#78350f", borderRadius: "6px" }}>
+          Telegram desactivado. No se envían avisos ni se procesan confirmaciones por este canal.
+        </p>
+      )}
 
       {/* ------------------------------------------------------------------ */}
       {/* Who can actually receive anything                                     */}

@@ -5,6 +5,7 @@ from uuid import uuid4
 from sqlalchemy.exc import IntegrityError
 
 from backend.app.application.action_alerts.service import ActionAlertService
+from backend.app.core.config import settings
 from backend.app.infrastructure.db.models.confirmations import ConfirmationRequestModel
 from backend.app.infrastructure.db.models.notifications import NotificationEventModel
 from backend.app.infrastructure.repositories.confirmations import ConfirmationRequestRepository
@@ -175,6 +176,8 @@ class ConfirmationRequestService:
         )
 
     def process_overdue(self, *, actor_id: str | None = None) -> dict:
+        if not settings.feature_telegram_communications:
+            return {"expired": 0, "alerts_created": 0}
         now = datetime.now(UTC)
         overdue = self.repo.list_overdue(now=now)
         alerts_created = 0
@@ -248,6 +251,10 @@ class ConfirmationRequestService:
                 "confirmation_not_found",
                 "La solicitud de confirmación no existe.",
             )
+        if request.status == "suppressed":
+            raise ConfirmationRequestError(
+                "confirmation_suppressed", "La confirmación fue suspendida."
+            )
         if request.status in {"confirmed", "declined"}:
             return request
         updated = self.repo.mark_response(
@@ -282,6 +289,10 @@ class ConfirmationRequestService:
             raise ConfirmationRequestError(
                 "confirmation_not_authorized",
                 "No tiene autorización para responder esta confirmación.",
+            )
+        if request.status == "suppressed":
+            raise ConfirmationRequestError(
+                "confirmation_suppressed", "La confirmación fue suspendida."
             )
         if request.status in {"confirmed", "declined"}:
             return request

@@ -63,6 +63,30 @@ def _message(chat_id: str, text: str) -> dict:
     return {"message": {"chat": {"id": int(chat_id)}, "from": {"id": int(chat_id)}, "text": text}}
 
 
+def test_disabled_notifications_webhook_does_not_link_or_reply(
+    client, session, monkeypatch
+):
+    user = _make_user(session)
+    token = _make_token(session, user)
+    replies = []
+    monkeypatch.setattr(settings, "feature_telegram_communications", False)
+    monkeypatch.setattr(
+        "backend.app.api.routes.telegram_notification_webhook._send_telegram_message",
+        lambda *args, **kwargs: replies.append((args, kwargs)),
+    )
+
+    response = client.post(
+        "/api/webhooks/telegram-notification", json=_message("12345", "/start tok-1")
+    )
+
+    assert response.status_code == 200
+    session.refresh(user)
+    session.refresh(token)
+    assert user.telegram_chat_id is None
+    assert token.active is True
+    assert replies == []
+
+
 # ---------------------------------------------------------------------------
 # A system user linking to the alerts bot
 # ---------------------------------------------------------------------------

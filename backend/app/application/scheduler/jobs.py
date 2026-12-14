@@ -58,6 +58,10 @@ def process_notification_queue() -> dict:
 
 def send_pre_service_reminders() -> dict:
     """Send pre-service appointment reminders (12 h before start)."""
+    from backend.app.core.config import settings
+
+    if not settings.feature_telegram_communications:
+        return {"reminders_sent": 0}
     from datetime import UTC, datetime, timedelta, date
 
     from backend.app.infrastructure.db.session import SessionLocal
@@ -207,6 +211,10 @@ def check_unconfirmed_escalamiento() -> dict:
     Consolidates all unconfirmed doctors into a single message per supervisor
     instead of sending one message per doctor.
     """
+    from backend.app.core.config import settings
+
+    if not settings.feature_telegram_communications:
+        return {"escalations": 0}
     from datetime import UTC, datetime, timedelta
 
     from backend.app.infrastructure.db.session import SessionLocal
@@ -317,6 +325,10 @@ def check_unconfirmed_escalamiento() -> dict:
 
 def process_overdue_confirmations() -> dict:
     """Process overdue confirmation requests."""
+    from backend.app.core.config import settings
+
+    if not settings.feature_telegram_communications:
+        return {"expired": 0, "alerts_created": 0}
     from backend.app.infrastructure.db.session import SessionLocal
     from backend.app.infrastructure.repositories.confirmations import (
         ConfirmationRequestRepository,
@@ -494,17 +506,18 @@ def send_license_return_reminders() -> dict:
                 )
 
             # Telegram: un aviso por destinatario, con la fecha en la clave.
-            for recipient in recipients:
-                svc.queue(
-                    notification_type="license_return_reminder",
-                    idempotency_key=(
-                        f"license_expiring:{restriction.id}:{ends_at.isoformat()}:{recipient.id}"
-                    ),
-                    recipient_doctor_id=None,
-                    recipient_phone=recipient.telegram_chat_id,
-                    payload={"message": message},
-                    created_by=recipient.id,
-                )
+            if settings.feature_telegram_communications:
+                for recipient in recipients:
+                    svc.queue(
+                        notification_type="license_return_reminder",
+                        idempotency_key=(
+                            f"license_expiring:{restriction.id}:{ends_at.isoformat()}:{recipient.id}"
+                        ),
+                        recipient_doctor_id=None,
+                        recipient_phone=recipient.telegram_chat_id,
+                        payload={"message": message},
+                        created_by=recipient.id,
+                    )
             reminders += 1
 
         session.commit()

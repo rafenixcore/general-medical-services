@@ -16,6 +16,7 @@ from backend.app.application.notifications.templates import (
     render_service_assignment_removed,
     render_service_assignment_updated,
 )
+from backend.app.core.config import settings
 from backend.app.infrastructure.repositories.doctors import DoctorRepository
 
 logger = logging.getLogger(__name__)
@@ -116,6 +117,8 @@ class NotificationTriggers:
         assignments: list,
     ) -> int:
         """Queue initial_assignment notifications for all assignments."""
+        if not settings.feature_telegram_communications:
+            return 0
         self._reactivate(assignments)
         count = 0
         for assignment in assignments:
@@ -182,6 +185,8 @@ class NotificationTriggers:
         Follows the same pattern as on_calendar_approved but scoped
         to one week's assignments.
         """
+        if not settings.feature_telegram_communications:
+            return 0
         self._reactivate(assignments)
         count = 0
         for assignment in assignments:
@@ -261,6 +266,8 @@ class NotificationTriggers:
         assignment,
         service_area_name: str,
     ) -> int:
+        if not settings.feature_telegram_communications:
+            return 0
         resolved_name, start_dt = self._resolve_area(assignment)
         message = render_service_assignment_added(
             service_date=str(assignment.service_date),
@@ -287,6 +294,8 @@ class NotificationTriggers:
         # existe. El aviso de "removido" se encola igual más abajo.
         if self.confirmation_service is not None:
             self.confirmation_service.cancel_for_assignments([assignment.id])
+        if not settings.feature_telegram_communications:
+            return 0
         message = render_service_assignment_removed(
             service_date=str(assignment.service_date),
             service_area=service_area_name,
@@ -308,6 +317,8 @@ class NotificationTriggers:
         assignment,
         service_area_name: str,
     ) -> int:
+        if not settings.feature_telegram_communications:
+            return 0
         resolved_name, start_dt = self._resolve_area(assignment)
         message = render_service_assignment_updated(
             service_date=str(assignment.service_date),
@@ -333,6 +344,8 @@ class NotificationTriggers:
         message: str,
         create_confirmation: bool,
     ) -> int:
+        if not settings.feature_telegram_communications:
+            return 0
         try:
             doctor = self.doctor_repo.get_by_id(assignment.doctor_id)
             phone = _resolve_recipient_phone(doctor)
@@ -380,6 +393,8 @@ class NotificationTriggers:
         encargado_phone: str | None,
     ) -> int:
         """Queue mission_participant notifications + encargado summary."""
+        if not settings.feature_telegram_communications:
+            return 0
         count = 0
         mission_date = str(mission.mission_date)
 
@@ -466,6 +481,8 @@ class NotificationTriggers:
         added_participants: list,
         removed_participants: list,
     ) -> int:
+        if not settings.feature_telegram_communications:
+            return 0
         count = 0
         mission_date = str(mission.mission_date)
 
@@ -548,6 +565,8 @@ class NotificationTriggers:
         mission,
         participants: list,
     ) -> int:
+        if not settings.feature_telegram_communications:
+            return 0
         count = 0
         message = render_mission_details_updated(
             mission_date=str(mission.mission_date),

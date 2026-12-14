@@ -89,6 +89,11 @@ def test_notify(
         )
     if secret != settings.webhook_test_secret:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN)
+    if not settings.feature_telegram_communications:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Telegram disabled",
+        )
     import uuid as _uuid
     from datetime import UTC, datetime
 

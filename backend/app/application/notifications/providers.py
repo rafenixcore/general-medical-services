@@ -108,7 +108,10 @@ class TelegramNotificationProvider:
                      "text" and optionally "reply_markup" for inline
                      confirmation buttons.
         """
-        import uuid as _uuid
+        from backend.app.core.config import settings
+
+        if not settings.feature_telegram_communications:
+            raise RuntimeError("Telegram communications disabled")
 
         try:
             import httpx

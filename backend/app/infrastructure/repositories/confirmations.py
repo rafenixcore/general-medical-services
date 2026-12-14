@@ -1,6 +1,6 @@
 from datetime import UTC, datetime
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from backend.app.infrastructure.db.models.confirmations import ConfirmationRequestModel
@@ -29,6 +29,28 @@ class ConfirmationRequestRepository:
             ConfirmationRequestModel.response_token == token
         )
         return self.session.scalars(stmt).first()
+
+    def suppress_open_automated(self) -> list[str]:
+        """Close Telegram-linked requests without changing recorded responses."""
+        now = datetime.now(UTC)
+        requests = list(self.session.scalars(
+            select(ConfirmationRequestModel).where(
+                ConfirmationRequestModel.notification_id.is_not(None),
+                ConfirmationRequestModel.status.in_(["pending", "received"]),
+            )
+        ))
+        for request in requests:
+            request.status = "suppressed"
+            request.updated_at = now
+        self.session.flush()
+        return [request.id for request in requests]
+
+    def count_open_automated(self) -> int:
+        stmt = select(func.count()).select_from(ConfirmationRequestModel).where(
+            ConfirmationRequestModel.notification_id.is_not(None),
+            ConfirmationRequestModel.status.in_(["pending", "received"]),
+        )
+        return self.session.scalar(stmt) or 0
 
     def list_all(
         self,

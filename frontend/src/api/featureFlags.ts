@@ -4,6 +4,7 @@ interface FeatureFlags {
   notifications: boolean;
   telegram: boolean;
   confirmations: boolean;
+  telegram_communications: boolean;
 }
 
 export function fetchFeatureFlags(): Promise<FeatureFlags> {

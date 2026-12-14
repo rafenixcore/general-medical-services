@@ -6,6 +6,7 @@ from sqlalchemy.exc import IntegrityError
 
 from backend.app.application.action_alerts.service import ActionAlertService
 from backend.app.application.notifications.providers import NotificationProvider
+from backend.app.core.config import settings
 from backend.app.infrastructure.db.models.notifications import NotificationEventModel
 from backend.app.infrastructure.repositories.notifications import (
     MAX_RETRIES,
@@ -58,7 +59,8 @@ class NotificationService:
             scheduled_for=scheduled_for,
             assignment_id=assignment_id,
             mission_id=mission_id,
-            status="pending",
+            status="pending" if settings.feature_telegram_communications else "suppressed",
+            error_code=None if settings.feature_telegram_communications else "telegram_disabled",
             retry_count=0,
             created_by=created_by,
             created_at=now,
@@ -107,6 +109,16 @@ class NotificationService:
         This guarantees no two processes can send the same event,
         even under race conditions or overlapping scheduler runs.
         """
+        if not settings.feature_telegram_communications:
+            from backend.app.infrastructure.repositories.confirmations import (
+                ConfirmationRequestRepository,
+            )
+
+            suppressed = self.repo.suppress_unsent()
+            ConfirmationRequestRepository(self.repo.session).suppress_open_automated()
+            self.repo.session.commit()
+            return {"sent": 0, "failed": 0, "skipped": 0, "suppressed": len(suppressed)}
+
         pending = self.repo.list_pending(limit=50)
         sent = 0
         failed = 0

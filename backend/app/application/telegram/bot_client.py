@@ -9,6 +9,10 @@ class TelegramBotClient:
 
     def send_message(self, chat_id: int | str, text: str) -> bool:
         """Send a text message. Returns True on success, False on failure."""
+        from backend.app.core.config import settings
+
+        if not settings.feature_telegram_communications:
+            return False
         import httpx  # type: ignore[import]
 
         try:
@@ -25,6 +29,10 @@ class TelegramBotClient:
         self, chat_id: int | str, file_bytes: bytes, filename: str
     ) -> bool:
         """Send a file as a document. Returns True on success, False on failure."""
+        from backend.app.core.config import settings
+
+        if not settings.feature_telegram_communications:
+            return False
         import httpx  # type: ignore[import]
 
         try:

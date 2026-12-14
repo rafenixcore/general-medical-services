@@ -69,6 +69,7 @@ class Settings(BaseSettings):
     # Feature flags for partial deployment
     feature_notifications: bool = True
     feature_telegram: bool = True
+    feature_telegram_communications: bool = True
 
     # True = APScheduler corre in-process en el API (dev, staging sin worker).
     # False en producción: los 4 jobs los ejecuta el servicio worker vía cron

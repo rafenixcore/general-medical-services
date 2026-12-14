@@ -34,6 +34,8 @@ async def telegram_notification_webhook(
     session: Annotated[Session, Depends(get_db_session)],
 ) -> dict:
     """Handle incoming updates for @TurnosMedicosBot."""
+    if not settings.feature_telegram_communications:
+        return {"status": "bot_disabled"}
     # ── Auth: validate X-Telegram-Bot-Api-Secret-Token (same pattern as telegram.py) ──
     expected_secret = settings.telegram_webhook_secret
     if not expected_secret:
@@ -405,6 +407,8 @@ def _send_telegram_message(
         reply_markup: Full reply_markup dict (for custom keyboards, remove, etc.).
         inline_keyboard: Inline keyboard rows (convenience — built into reply_markup).
     """
+    if not settings.feature_telegram_communications:
+        return {"status": "bot_disabled"}
     import httpx
 
     token = settings.telegram_notification_bot_token
@@ -433,6 +437,8 @@ def _send_telegram_message(
 
 def _edit_telegram_message(chat_id: str, message_id: int, text: str) -> dict:
     """Edit a previously sent message."""
+    if not settings.feature_telegram_communications:
+        return {"status": "bot_disabled"}
     import httpx
 
     token = settings.telegram_notification_bot_token
@@ -457,6 +463,8 @@ def _answer_callback(callback_query_id: str, text: str | None = None) -> dict:
 
     Optionally shows a toast notification with `text`.
     """
+    if not settings.feature_telegram_communications:
+        return {"status": "bot_disabled"}
     import httpx
 
     token = settings.telegram_notification_bot_token

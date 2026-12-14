@@ -61,6 +61,13 @@ class TestTelegramFeatureDisabled:
             response = _test_client.post("/api/telegram/webhook", json=MINIMAL_PAYLOAD)
         assert response.status_code == 404
 
+    def test_master_switch_acknowledges_without_using_assistant(self, monkeypatch) -> None:
+        monkeypatch.setattr(settings, "feature_telegram_communications", False)
+        with _with_telegram_config(feature_enabled=True, webhook_secret="s3cret!"):
+            response = _test_client.post("/telegram/webhook", json=MINIMAL_PAYLOAD)
+        assert response.status_code == 200
+        assert response.json() == {"ok": True, "status": "bot_disabled"}
+
 
 # --- Secret validation tests -------------------------------------------------
 

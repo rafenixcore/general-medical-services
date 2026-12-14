@@ -1,6 +1,6 @@
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import and_, or_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
 from backend.app.infrastructure.db.models.notifications import NotificationEventModel
@@ -31,6 +31,27 @@ class NotificationRepository:
             NotificationEventModel.idempotency_key == key
         )
         return self.session.scalars(stmt).first()
+
+    def suppress_unsent(self) -> list[str]:
+        """Retire queued Telegram notices permanently before the channel resumes."""
+        now = datetime.now(UTC)
+        events = list(self.session.scalars(
+            select(NotificationEventModel).where(
+                NotificationEventModel.status.in_(["pending", "sending"])
+            )
+        ))
+        for event in events:
+            event.status = "suppressed"
+            event.error_code = "telegram_disabled"
+            event.updated_at = now
+        self.session.flush()
+        return [event.id for event in events]
+
+    def count_unsent(self) -> int:
+        stmt = select(func.count()).select_from(NotificationEventModel).where(
+            NotificationEventModel.status.in_(["pending", "sending"])
+        )
+        return self.session.scalar(stmt) or 0
 
     def list_by_period(self, year: int, month: int) -> list[NotificationEventModel]:
         """Return all notifications created in the given calendar month."""

@@ -4,8 +4,10 @@ from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 
 from backend.app.api.dependencies import get_current_user
+from backend.app.core.config import settings
 from backend.app.infrastructure.db.models import audit as _audit  # noqa: F401
 from backend.app.infrastructure.db.models import availability as _availability  # noqa: F401
 from backend.app.infrastructure.db.models import calendars as _calendars  # noqa: F401
@@ -267,8 +269,10 @@ def test_list_weeks_returns_doctor_assignment_counts(client, session):
     ]
 
 
-def test_approve_week_endpoint(client, session):
+@pytest.mark.parametrize("communications_enabled", [True, False])
+def test_approve_week_endpoint(client, session, monkeypatch, communications_enabled):
     """POST /calendars/{id}/weeks/{week_id}/approve triggers approval."""
+    monkeypatch.setattr(settings, "feature_telegram_communications", communications_enabled)
     cal, ver = _create_calendar_version(session, calendar_id="cal-w2")
     _create_week(
         session,
@@ -299,6 +303,12 @@ def test_approve_week_endpoint(client, session):
     assert response.status_code == 200
     data = response.json()
     assert data["status"] == "approved"
+    if not communications_enabled:
+        from backend.app.infrastructure.db.models.confirmations import ConfirmationRequestModel
+        from backend.app.infrastructure.db.models.notifications import NotificationEventModel
+
+        assert session.scalars(select(NotificationEventModel)).all() == []
+        assert session.scalars(select(ConfirmationRequestModel)).all() == []
 
 
 def test_unlock_week_endpoint(client, session):

@@ -9,6 +9,7 @@ router = APIRouter()
 def get_feature_flags() -> dict[str, bool]:
     return {
         "notifications": settings.feature_notifications,
-        "telegram": settings.feature_telegram,
+        "telegram": settings.feature_telegram and settings.feature_telegram_communications,
         "confirmations": settings.feature_notifications,
+        "telegram_communications": settings.feature_telegram_communications,
     }

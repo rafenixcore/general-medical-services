@@ -16,6 +16,7 @@ import pytest
 from sqlalchemy import select
 
 from backend.app.application.scheduler import jobs
+from backend.app.core.config import settings
 from backend.app.infrastructure.db.models.action_alerts import ActionAlertModel
 from backend.app.infrastructure.db.models.availability import DoctorRestrictionModel
 from backend.app.infrastructure.db.models.catalogs import (
@@ -199,6 +200,22 @@ def test_avisa_dentro_de_la_ventana(db_session, session_local, doctor, reason):
     alerts = _open_alerts(session_local)
     assert len(alerts) == 1
     assert "ANA PEREZ" in alerts[0].message
+
+
+def test_disabled_telegram_keeps_state_and_internal_alert(
+    db_session, session_local, doctor, reason, monkeypatch
+):
+    monkeypatch.setattr(settings, "feature_telegram_communications", False)
+    _add_recipient(db_session, chat_id="555")
+    _add_absence(db_session, doctor, reason, ends_at=_today() + datetime.timedelta(days=2))
+
+    result = _run_job(session_local)
+
+    db_session.refresh(doctor)
+    assert doctor.service_active is False
+    assert result["alerts_created"] == 1
+    assert len(_open_alerts(session_local)) == 1
+    assert _queued_events(session_local) == []
 
 
 def test_no_avisa_fuera_de_la_ventana(db_session, session_local, doctor, reason):

@@ -25,6 +25,10 @@ vi.mock("../../api/doctors", () => ({
   },
 }));
 
+vi.mock("../../api/featureFlags", () => ({
+  fetchFeatureFlags: vi.fn(),
+}));
+
 vi.mock("../../components/Toast", () => ({
   useToast: () => ({ addToast: vi.fn() }),
 }));
@@ -99,6 +103,7 @@ async function setupMocks(options: {
   const { telegramApi } = await import("../../api/telegram");
   const { adminApi } = await import("../../api/admin");
   const { doctorsApi } = await import("../../api/doctors");
+  const { fetchFeatureFlags } = await import("../../api/featureFlags");
 
   vi.mocked(telegramApi.listLinkTokens).mockResolvedValue([]);
   vi.mocked(adminApi.listUsers).mockImplementation(async (role?: string) => {
@@ -109,6 +114,10 @@ async function setupMocks(options: {
   vi.mocked(doctorsApi.list).mockResolvedValue({
     items: options.doctors ?? [],
     total: (options.doctors ?? []).length,
+  });
+  vi.mocked(fetchFeatureFlags).mockResolvedValue({
+    notifications: true, telegram: true, confirmations: true,
+    telegram_communications: true,
   });
 }
 
@@ -122,6 +131,19 @@ describe("TelegramLinks", () => {
   // duplica como "Yo". Los tests de la política fijan su propio usuario.
   beforeEach(() => {
     currentUserMock = { ...ADMIN_LINKED, is_superadmin: true };
+  });
+
+  it("avisa cuando el canal de Telegram está apagado", async () => {
+    await setupMocks();
+    const { fetchFeatureFlags } = await import("../../api/featureFlags");
+    vi.mocked(fetchFeatureFlags).mockResolvedValue({
+      notifications: true, telegram: false, confirmations: true,
+      telegram_communications: false,
+    });
+
+    renderComponent();
+
+    expect(await screen.findByRole("status")).toHaveTextContent(/telegram desactivad/i);
   });
 
   it("no muestra los campos del vínculo manual del asistente", async () => {

@@ -229,7 +229,7 @@ def webhook(
 ) -> dict:
     """Telegram Bot API webhook. Always returns 200 to avoid Telegram retries."""
     # Kill switch — disable bot globally via FEATURE_TELEGRAM env var
-    if not settings.feature_telegram:
+    if not settings.feature_telegram or not settings.feature_telegram_communications:
         return {"ok": True, "status": "bot_disabled"}
 
     # Validate X-Telegram-Bot-Api-Secret-Token if configured

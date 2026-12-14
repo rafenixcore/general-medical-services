@@ -3,8 +3,10 @@ from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 
 from backend.app.api.dependencies import get_current_user
+from backend.app.core.config import settings
 from backend.app.infrastructure.db.models import audit as _audit  # noqa: F401
 from backend.app.infrastructure.db.models import availability as _availability  # noqa: F401
 from backend.app.infrastructure.db.models import calendars as _calendars  # noqa: F401
@@ -307,7 +309,11 @@ def test_replacement_alert_summary_counts_future_confirmed_replacements(client, 
     assert response.json() == {"mission_count": 1, "participant_count": 1}
 
 
-def test_confirm_mission_accepts_path_id_and_doctor_ids_body(client, session) -> None:
+@pytest.mark.parametrize("communications_enabled", [True, False])
+def test_confirm_mission_accepts_path_id_and_doctor_ids_body(
+    client, session, monkeypatch, communications_enabled
+) -> None:
+    monkeypatch.setattr(settings, "feature_telegram_communications", communications_enabled)
     approved_version = _create_calendar_version(session, approved=True)
     doctor = _create_doctor(session)
     now = datetime.datetime.now(datetime.UTC)
@@ -348,3 +354,9 @@ def test_confirm_mission_accepts_path_id_and_doctor_ids_body(client, session) ->
     data = response.json()
     assert data["status"] == "confirmed"
     assert data["participants"][0]["doctor_name"] == "Dr. Ruta"
+    if not communications_enabled:
+        from backend.app.infrastructure.db.models.confirmations import ConfirmationRequestModel
+        from backend.app.infrastructure.db.models.notifications import NotificationEventModel
+
+        assert session.scalars(select(NotificationEventModel)).all() == []
+        assert session.scalars(select(ConfirmationRequestModel)).all() == []
