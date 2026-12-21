@@ -19,9 +19,13 @@ from backend.app.infrastructure.db.models.calendars import (
     CalendarVersionModel,
     CalendarWeekModel,
 )
+from backend.app.infrastructure.db.models.catalogs import SystemSettingModel
 from backend.app.infrastructure.repositories.calendars import CalendarRepository
 
 CALENDAR_GENERATION_MODES = {"manual", "assisted_auto", "scheduled_auto"}
+CALENDAR_AREA_POLICIES = {"three_areas", "pista_disponible"}
+NEW_CALENDAR_AREA_POLICY_KEY = "new_calendar_area_policy"
+TWO_AREA_FIRST_PERIOD = (2027, 1)
 
 
 class CalendarService:
@@ -45,6 +49,7 @@ class CalendarService:
         assignments,
         start_date: date,
         end_date: date,
+        area_policy: str = "three_areas",
     ) -> list[CoverageGap]:
         """Huecos de cobertura en el rango, leyendo las áreas del catálogo."""
         areas = self.repo.list_service_areas()
@@ -53,6 +58,7 @@ class CalendarService:
             RequiredArea(code=area.code, display_name=area.display_name)
             for area in areas
             if area.active and area.required_for_daily_coverage
+            and (area_policy != "pista_disponible" or area.code in {"pista", "disponible"})
         ]
         return find_coverage_gaps(
             start_date=start_date,
@@ -99,6 +105,10 @@ class CalendarService:
             month=month,
             status="draft",
             generation_mode=generation_mode,
+            area_policy=(
+                self.get_new_calendar_area_policy()
+                if (year, month) >= TWO_AREA_FIRST_PERIOD else "three_areas"
+            ),
             created_by=actor_id,
             approved_by=None,
             created_at=now,
@@ -152,6 +162,71 @@ class CalendarService:
                 )
 
         return calendar
+
+    def get_new_calendar_area_policy(self) -> str:
+        setting = self.repo.session.get(SystemSettingModel, NEW_CALENDAR_AREA_POLICY_KEY)
+        if setting is None or setting.value not in CALENDAR_AREA_POLICIES:
+            return "three_areas"
+        return setting.value
+
+    def set_area_policy(
+        self, *, actor_id: str, policy: str, calendar_id: str | None = None
+    ) -> None:
+        """Set the default for future calendars and optionally one empty draft."""
+        if policy not in CALENDAR_AREA_POLICIES:
+            raise CalendarServiceError("invalid_area_policy", "Política de áreas inválida.")
+
+        calendar = None
+        if calendar_id is not None:
+            calendar = self.get_calendar(calendar_id)
+            if policy == "pista_disponible" and (calendar.year, calendar.month) < TWO_AREA_FIRST_PERIOD:
+                raise CalendarServiceError(
+                    "area_policy_period_too_early",
+                    "El modo de dos áreas comienza en enero de 2027.",
+                )
+            versions = self.repo.list_versions(calendar_id)
+            if (
+                calendar.status != "draft"
+                or any(version.status != "draft" for version in versions)
+                or any(self.repo.list_assignments(version.id) for version in versions)
+                or any(self.repo.list_gaps(version.id) for version in versions)
+            ):
+                raise CalendarServiceError(
+                    "calendar_policy_locked",
+                    "Solo se puede cambiar la política de un calendario vacío y en borrador.",
+                )
+
+        now = datetime.now(UTC)
+        previous_default = self.get_new_calendar_area_policy()
+        previous_calendar_policy = calendar.area_policy if calendar is not None else None
+        setting = self.repo.session.get(SystemSettingModel, NEW_CALENDAR_AREA_POLICY_KEY)
+        if setting is None:
+            setting = SystemSettingModel(
+                key=NEW_CALENDAR_AREA_POLICY_KEY,
+                value=policy,
+                description="Áreas de los calendarios nuevos",
+                updated_at=now,
+            )
+            self.repo.session.add(setting)
+        else:
+            setting.value = policy
+            setting.updated_at = now
+
+        if calendar is not None:
+            calendar.area_policy = policy
+            calendar.area_policy_changed_by = actor_id
+            calendar.area_policy_changed_at = now
+            calendar.updated_at = now
+        self.repo.session.flush()
+        if self.audit is not None:
+            self.audit.log_new_calendar_area_policy_changed(
+                actor_id=actor_id, before=previous_default, after=policy,
+            )
+            if calendar is not None:
+                self.audit.log_calendar_area_policy_changed(
+                    actor_id=actor_id, calendar_id=calendar.id,
+                    before=previous_calendar_policy, after=policy,
+                )
 
     def get_calendar(self, calendar_id: str) -> CalendarModel:
         calendar = self.repo.get_calendar_by_id(calendar_id)
@@ -251,6 +326,7 @@ class CalendarService:
             assignments=self.repo.list_assignments(version.id),
             start_date=month_start,
             end_date=month_end,
+            area_policy=calendar.area_policy,
         )
         if gaps:
             raise CalendarServiceError(
@@ -486,6 +562,7 @@ class CalendarService:
                 assignments=assignments_in_week,
                 start_date=max(week.start_date, month_start),
                 end_date=min(week.end_date, month_end),
+                area_policy=calendar.area_policy,
             )
             if gaps:
                 raise CalendarServiceError(

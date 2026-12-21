@@ -424,6 +424,20 @@ def test_slot_recommendation_delegates_to_assignment_service() -> None:
     assert result["rows"][0]["name"] == "Dr. Mock"
 
 
+def test_slot_recommendation_rejects_emergency_in_two_area_calendar() -> None:
+    deps = _deps_with_mocks()
+    deps["calendar_repo"].get_calendar_by_period.return_value = SimpleNamespace(
+        id="cal-1", area_policy="pista_disponible"
+    )
+
+    result = tool_handlers.handle_slot_recommendation(
+        {"date": "2027-01-15", "service_area": "Emergencia"}, deps
+    )
+
+    assert result["ok"] is False
+    deps["assignment_service"].get_eligible_doctors_for_slot.assert_not_called()
+
+
 def test_doctors_available_on_delegates_to_availability_service() -> None:
     deps = _deps_with_mocks()
     result = tool_handlers.handle_doctors_available_on({"date": "2026-05-15"}, deps)
@@ -453,6 +467,28 @@ def test_calendar_status_uses_calendar_repository() -> None:
     result = tool_handlers.handle_calendar_status({"month": 5, "year": 2026}, deps)
     deps["calendar_repo"].get_calendar_by_period.assert_called_once_with(2026, 5)
     assert result["ok"] is True
+
+
+def test_calendar_status_omits_emergency_in_two_area_calendar() -> None:
+    deps = _deps_with_mocks()
+    deps["catalog_repo"].list_service_areas.return_value = [
+        SimpleNamespace(id="area-1", code="emergencia", display_name="Emergencia"),
+        SimpleNamespace(id="area-2", code="pista", display_name="Pista"),
+    ]
+    deps["calendar_repo"].get_calendar_by_period.return_value = SimpleNamespace(
+        id="cal-1", status="draft", area_policy="pista_disponible"
+    )
+    deps["calendar_repo"].list_assignments.return_value = [
+        SimpleNamespace(service_area_id="area-1"),
+        SimpleNamespace(service_area_id="area-2"),
+    ]
+    deps["calendar_repo"].list_weeks.return_value = []
+    deps["session"].scalars.return_value = []
+
+    result = tool_handlers.handle_calendar_status({"month": 1, "year": 2027}, deps)
+
+    assert result["rows"][0]["asignaciones_por_area"] == {"Pista": 1}
+    assert result["rows"][0]["total_asignaciones"] == 1
 
 
 # ---------------------------------------------------------------------------

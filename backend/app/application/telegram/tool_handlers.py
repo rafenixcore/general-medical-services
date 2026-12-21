@@ -128,7 +128,7 @@ def _resolve_area(deps: dict[str, Any], area_name: str) -> dict[str, Any]:
             "error": f"No existe el área «{area_name}». Áreas: Emergencia, Pista, Disponible."
         }
     area = candidates[0]
-    return {"id": area.id, "display_name": area.display_name}
+    return {"id": area.id, "display_name": area.display_name, "code": area.code}
 
 
 def _guard(fn):
@@ -535,7 +535,11 @@ def handle_calendar_status(params: dict[str, Any], deps: dict[str, Any]) -> dict
         deps["calendar_repo"].list_assignments(version.id) if version else []
     )
     weeks = deps["calendar_repo"].list_weeks(calendar.id)
-    area_names = {a.id: a.display_name for a in deps["catalog_repo"].list_service_areas()}
+    areas = deps["catalog_repo"].list_service_areas()
+    if getattr(calendar, "area_policy", None) == "pista_disponible":
+        areas = [area for area in areas if area.code in ("pista", "disponible")]
+    area_names = {a.id: a.display_name for a in areas}
+    assignments = [a for a in assignments if a.service_area_id in area_names]
 
     by_area: dict[str, int] = {}
     for a in assignments:
@@ -556,6 +560,7 @@ def handle_calendar_status(params: dict[str, Any], deps: dict[str, Any]) -> dict
                     UnresolvedGapModel.calendar_version_id == version.id
                 )
             )
+            if g.service_area_id in area_names
         ]
 
     return _ok(
@@ -583,6 +588,8 @@ def handle_slot_recommendation(params: dict[str, Any], deps: dict[str, Any]) -> 
     calendar = deps["calendar_repo"].get_calendar_by_period(target.year, target.month)
     if calendar is None:
         return _ok(rows=[], total=0, message="No hay calendario creado para ese mes.")
+    if getattr(calendar, "area_policy", None) == "pista_disponible" and area.get("code") == "emergencia":
+        return _err("Emergencia no pertenece al calendario de este período.")
     version = deps["calendar_repo"].get_latest_version(calendar.id)
     if version is None:
         return _ok(rows=[], total=0, message="El calendario no tiene versión activa.")

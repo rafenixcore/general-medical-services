@@ -61,6 +61,13 @@ class DoctorModel(Base):
         Boolean, nullable=False, default=True
     )
     area_rotation_mode: Mapped[str] = mapped_column(String(20), nullable=False, default="auto")
+    scheduling_category: Mapped[str] = mapped_column(
+        String(30), nullable=False, default="calendar", server_default="calendar"
+    )
+    scheduling_category_changed_by: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    scheduling_category_changed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     created_by: Mapped[str | None] = mapped_column(String(36), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

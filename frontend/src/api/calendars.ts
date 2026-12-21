@@ -28,6 +28,7 @@ export interface CalendarRead {
   month: number;
   status: "draft" | "partial" | "approved";
   generation_mode: "manual" | "assisted_auto" | "scheduled_auto";
+  area_policy: "three_areas" | "pista_disponible";
   created_by: string | null;
   approved_by: string | null;
   created_at: string;
@@ -165,6 +166,11 @@ export interface EquilibrioResponse {
 }
 
 export const calendarsApi = {
+  getAreaPolicy: () => apiFetch<{ new_calendar_area_policy: CalendarRead["area_policy"] }>("/calendars/area-policy"),
+  setAreaPolicy: (policy: CalendarRead["area_policy"], calendarId?: string) =>
+    apiFetch<{ new_calendar_area_policy: CalendarRead["area_policy"] }>("/calendars/area-policy", {
+      method: "PUT", body: JSON.stringify({ policy, ...(calendarId ? { calendar_id: calendarId } : {}) }),
+    }),
   list: () => apiFetch<CalendarRead[]>("/calendars"),
 
   create: (

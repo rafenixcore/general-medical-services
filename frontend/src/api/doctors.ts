@@ -15,6 +15,7 @@ export interface DoctorRead {
   monthly_service_target: number; monthly_service_max: number;
   monthly_service_limit_mode: string; availability_mode: string;
   allowed_area_ids: string[];
+  scheduling_category: "calendar" | "emergency_informational";
   removed_assignments?: number | null;
   affected_calendar_ids?: string[] | null;
 }
@@ -33,6 +34,11 @@ export interface CreateDoctorPayload {
   monthly_service_limit_mode: string; availability_mode: string;
   allowed_area_ids: string[];
 }
+
+export const setDoctorSchedulingCategory = (id: string, category: DoctorRead["scheduling_category"]) =>
+  apiFetch<DoctorRead>(`/doctors/${id}/scheduling-category`, {
+    method: "PUT", body: JSON.stringify({ category }),
+  });
 
 export interface ServiceAreaRead {
   id: string; code: string; display_name: string; active: boolean;

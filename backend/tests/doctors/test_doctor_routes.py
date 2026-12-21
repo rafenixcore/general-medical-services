@@ -134,6 +134,24 @@ def test_get_doctor_not_found(client):
     assert resp.json()["detail"] == "Médico no encontrado."
 
 
+def test_classify_doctor_for_informational_emergency(client, mock_service, seed_doctor):
+    mock_service.set_scheduling_category.return_value = _make_doctor(
+        id=seed_doctor, scheduling_category="emergency_informational"
+    )
+
+    resp = client.put(
+        f"/api/doctors/{seed_doctor}/scheduling-category",
+        json={"category": "emergency_informational"},
+    )
+
+    assert resp.status_code == 200
+    assert resp.json()["scheduling_category"] == "emergency_informational"
+    mock_service.set_scheduling_category.assert_called_once_with(
+        actor_id="test-user", doctor_id=seed_doctor,
+        category="emergency_informational",
+    )
+
+
 # ---------------------------------------------------------------------------
 # POST /api/doctors
 # ---------------------------------------------------------------------------

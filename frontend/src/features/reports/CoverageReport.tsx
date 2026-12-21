@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { calendarsApi } from "../../api/calendars";
 import { useToast } from "../../components/Toast";
 import { ReportFilters, FilterLabel, ActionButtons } from "../../components/ReportFilters";
 import { ReportSummaryCards } from "../../components/ReportSummaryCards";
@@ -15,6 +17,12 @@ export function CoverageReport() {
   const [data, setData] = useState<CoverageResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [expandedArea, setExpandedArea] = useState<string | null>(null);
+  const { data: calendars } = useQuery({ queryKey: ["calendars"], queryFn: calendarsApi.list });
+  const matchingCalendars = calendars?.filter(c =>
+    (c.year > ys || (c.year === ys && c.month >= ms)) &&
+    (c.year < ye || (c.year === ye && c.month <= me))
+  );
+  const hasEmergency = !matchingCalendars?.length || matchingCalendars.some(c => c.area_policy === "three_areas");
 
   async function load() {
     setLoading(true);
@@ -70,7 +78,7 @@ export function CoverageReport() {
         <FilterLabel label="Área">
           <select value={area} onChange={e => setArea(e.target.value)} style={{ width: "130px" }}>
             <option value="">Todas</option>
-            <option value="emergencia">Emergencia</option>
+            {hasEmergency && <option value="emergencia">Emergencia</option>}
             <option value="pista">Pista</option>
             <option value="disponible">Disponible</option>
           </select>

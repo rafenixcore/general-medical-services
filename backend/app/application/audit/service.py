@@ -278,6 +278,30 @@ class AuditService:
 
     # --- Calendar events ---
 
+    def log_new_calendar_area_policy_changed(
+        self, *, actor_id: str, before: str, after: str
+    ) -> AuditEventModel:
+        return self._create(
+            actor_id=actor_id,
+            action_type="new_calendar_area_policy_changed",
+            entity_type="system_setting",
+            entity_id="new_calendar_area_policy",
+            before={"area_policy": before},
+            after={"area_policy": after},
+        )
+
+    def log_calendar_area_policy_changed(
+        self, *, actor_id: str, calendar_id: str, before: str, after: str
+    ) -> AuditEventModel:
+        return self._create(
+            actor_id=actor_id,
+            action_type="calendar_area_policy_changed",
+            entity_type="calendar",
+            entity_id=calendar_id,
+            before={"area_policy": before},
+            after={"area_policy": after},
+        )
+
     def log_calendar_created(self, *, actor_id: str, calendar) -> AuditEventModel:
         return self._create(
             actor_id=actor_id,

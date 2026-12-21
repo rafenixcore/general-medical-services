@@ -147,6 +147,18 @@ def test_approve_week_passes_when_every_day_and_area_is_covered():
     assert result.status == "approved"
 
 
+def test_two_area_week_requires_only_pista_and_disponible():
+    repo, cal, version, week = _calendar_with_week(
+        date(2026, 5, 4), date(2026, 5, 10), 2026, 5
+    )
+    cal.area_policy = "pista_disponible"
+    _cover_range(repo, version.id, date(2026, 5, 4), date(2026, 5, 10), areas=AREAS[1:])
+
+    result = CalendarService(repo=repo).approve_week(actor_id="manager", week_id=week.id)
+
+    assert result.status == "approved"
+
+
 def test_approve_week_does_not_claim_days_of_the_next_month():
     # June 2026: the last week runs 29/06 → 05/07.
     repo, _cal, version, week = _calendar_with_week(

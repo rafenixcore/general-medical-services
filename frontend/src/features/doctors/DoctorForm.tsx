@@ -112,7 +112,6 @@ export function DoctorForm({ doctor, onClose }: Props) {
     if (isNaN(t) || isNaN(m)) { setError("Meta y máximo deben ser números."); return; }
 
     if (avMode === "weekly" && selectedDays.length === 0) { setError("Selecciona al menos un día de la semana."); return; }
-    if (allowedAreaIds.length === 0) { setError("Selecciona al menos un área de servicio."); return; }
 
     const availabilityMode = avMode === "monthly" ? "monthly" : "fixed";
 
@@ -344,7 +343,7 @@ export function DoctorForm({ doctor, onClose }: Props) {
           <fieldset className="field-group">
             <legend>Áreas de servicio permitidas</legend>
             <div className="area-checks">
-              {(serviceAreas ?? []).filter(a => a.active).map(area => (
+              {(serviceAreas ?? []).filter(a => a.active && (a.code === "pista" || a.code === "disponible")).map(area => (
                 <label key={area.id} className="check-label">
                   <input
                     type="checkbox"

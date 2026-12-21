@@ -44,9 +44,9 @@
         <th>Rango</th>
         <th>Sexo</th>
         <th>Depto</th>
-        <th>Emerg</th>
-        <th>Pista</th>
-        <th>Disp.</th>
+        {% for area in data.get("area_codes", ["emergencia", "pista", "disponible"]) %}
+        <th>{{ {"emergencia": "Emerg", "pista": "Pista", "disponible": "Disp."}.get(area, area) }}</th>
+        {% endfor %}
         <th>Total</th>
       </tr>
     </thead>
@@ -57,9 +57,9 @@
         <td>{{ entry.get("rank") or "—" }}</td>
         <td>{{ sex_label(entry.get("sex")) or "—" }}</td>
         <td>{{ entry.get("department") or "—" }}</td>
-        <td>{{ entry.get("emergencia", 0) }}</td>
-        <td>{{ entry.get("pista", 0) }}</td>
-        <td>{{ entry.get("disponible", 0) }}</td>
+        {% for area in data.get("area_codes", ["emergencia", "pista", "disponible"]) %}
+        <td>{{ entry.get(area, 0) }}</td>
+        {% endfor %}
         <td>{{ entry["total"] }}</td>
       </tr>
       {% endfor %}

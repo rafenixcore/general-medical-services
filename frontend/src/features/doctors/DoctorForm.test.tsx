@@ -17,6 +17,8 @@ vi.mock("../../api/doctors", () => ({
     list: vi.fn().mockResolvedValue({ items: [], total: 0 }),
     listServiceAreas: vi.fn().mockResolvedValue([
       { id: "area-e", display_name: "Emergencia", code: "emergencia", active: true },
+      { id: "area-p", display_name: "Pista", code: "pista", active: true },
+      { id: "area-d", display_name: "Disponible", code: "disponible", active: true },
     ]),
     listRanks: vi.fn().mockResolvedValue([
       { id: "rank-active", name: "Capitán", abbreviation: "Cap.", active: true },
@@ -47,6 +49,20 @@ function renderForm() {
 describe("DoctorForm availability", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  it("solo ofrece Pista y Disponible y permite guardar sin áreas", async () => {
+    renderForm();
+    await screen.findByText("Pista");
+    expect(screen.queryByLabelText("Emergencia")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Pista")).not.toBeChecked();
+    expect(screen.getByLabelText("Disponible")).not.toBeChecked();
+    fireEvent.change(screen.getByLabelText("Nombre"), { target: { value: "Ana" } });
+    fireEvent.change(screen.getByLabelText("Apellido"), { target: { value: "García" } });
+    fireEvent.change(screen.getByLabelText(/Teléfono/i), { target: { value: "8095551234" } });
+    fireEvent.click(screen.getByLabelText("Lun"));
+    fireEvent.click(screen.getByRole("button", { name: /Guardar/i }));
+    await waitFor(() => expect(mockCreateDoctor).toHaveBeenCalledWith(expect.objectContaining({ allowed_area_ids: [] })));
   });
 
   it("shows weekly day chips by default", () => {
@@ -98,7 +114,7 @@ describe("DoctorForm availability", () => {
       target: { value: "dept-1" },
     });
     fireEvent.click(screen.getByLabelText("Lun"));
-    fireEvent.click(screen.getByLabelText("Emergencia"));
+    fireEvent.click(screen.getByLabelText("Pista"));
     fireEvent.click(screen.getByRole("button", { name: /Guardar/i }));
 
     await waitFor(() => {
@@ -108,6 +124,7 @@ describe("DoctorForm availability", () => {
           last_name: "García",
           name: "Ana García",
           department_id: "dept-1",
+          allowed_area_ids: ["area-p"],
         })
       );
     });
@@ -120,5 +137,22 @@ describe("DoctorForm availability", () => {
 
     expect(screen.getByRole("option", { name: "Capitán" })).toBeInTheDocument();
     expect(screen.queryByRole("option", { name: "Mayor" })).not.toBeInTheDocument();
+  });
+
+  it("preserva las dos áreas elegidas por el encargado al editar", async () => {
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter><DoctorForm doctor={{
+          id: "d-edit", name: "Ana García", sex: "female", rank_id: null, department_id: null,
+          notes: null, active: true, service_active: true, service_inactive_reason_id: null,
+          service_inactive_detail: null, participa_misiones: true, whatsapp_phone: "8095551234",
+          has_telegram: true, monthly_service_target: 3, monthly_service_max: 3,
+          monthly_service_limit_mode: "warn_only", availability_mode: "weekly",
+          allowed_area_ids: ["area-p", "area-d"], scheduling_category: "calendar",
+        }} onClose={vi.fn()} /></MemoryRouter>
+      </QueryClientProvider>
+    );
+    expect(await screen.findByLabelText("Pista")).toBeChecked();
+    expect(screen.getByLabelText("Disponible")).toBeChecked();
   });
 });

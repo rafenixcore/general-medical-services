@@ -1,6 +1,9 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { WorkloadReport } from "./WorkloadReport";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+
+vi.mock("../../api/calendars", () => ({ calendarsApi: { list: vi.fn().mockResolvedValue([]) } }));
 
 vi.mock("../../components/Toast", () => ({
   useToast: () => ({ addToast: vi.fn() }),
@@ -48,7 +51,7 @@ vi.mock("../../api/reports", () => ({
 
 describe("WorkloadReport", () => {
   it("muestra el sexo en español", async () => {
-    render(<WorkloadReport />);
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><WorkloadReport /></QueryClientProvider>);
     fireEvent.click(screen.getByRole("button", { name: /aplicar/i }));
 
     expect(await screen.findByText("Masculino")).toBeInTheDocument();

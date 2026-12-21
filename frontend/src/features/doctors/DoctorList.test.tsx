@@ -93,15 +93,17 @@ describe("DoctorList", () => {
     expect(await screen.findByText("Dr. García")).toBeInTheDocument();
   });
 
-  it("muestra el count de áreas", async () => {
+  it("cuenta solo áreas operativas y oculta la marca histórica de Emergencia", async () => {
     renderList();
-    expect(await screen.findByText("2 área(s)")).toBeInTheDocument();
+    expect(await screen.findByText("1 área(s)")).toBeInTheDocument();
+    expect(screen.queryByText("2 área(s)")).not.toBeInTheDocument();
   });
 
   it("el tooltip contiene los nombres de las áreas", async () => {
     renderList();
-    await screen.findByText("2 área(s)");
-    expect(screen.getByText("Emergencia, Pista")).toBeInTheDocument();
+    await screen.findByText("1 área(s)");
+    expect(screen.getByText("Pista")).toBeInTheDocument();
+    expect(screen.queryByText("Emergencia, Pista")).not.toBeInTheDocument();
   });
 
   it("usa columnas ejecutivas en el listado", async () => {
@@ -143,6 +145,7 @@ describe("DoctorList", () => {
     expect(await screen.findByText("Activo en sistema")).toBeInTheDocument();
     expect(screen.getAllByText("Activo para servicio").length).toBeGreaterThan(0);
     expect(screen.getByText("Editar médico")).toBeInTheDocument();
+    expect(screen.queryByText("Emergencia, Pista")).not.toBeInTheDocument();
     // El estado de servicio ya no se pone a mano: la única entrada es la ausencia.
     expect(screen.getByText("Registrar ausencia")).toBeInTheDocument();
     expect(screen.queryByText("Razón para desactivar servicio")).not.toBeInTheDocument();

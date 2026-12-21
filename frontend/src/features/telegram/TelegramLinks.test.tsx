@@ -91,6 +91,7 @@ function doctor(id: string, name: string, hasTelegram: boolean): DoctorRead {
     monthly_service_limit_mode: "hard",
     availability_mode: "monthly",
     allowed_area_ids: [],
+    scheduling_category: "calendar",
   };
 }
 

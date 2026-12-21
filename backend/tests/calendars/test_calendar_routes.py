@@ -80,6 +80,7 @@ def client(session_local, user, mock_calendar_service, mock_generation_service, 
 def _make_calendar(**kw):
     fields = dict(
         id=str(uuid4()), month=5, year=2026, status="draft", generation_mode="assisted_auto",
+        area_policy="three_areas",
         created_at=datetime.now(UTC), updated_at=datetime.now(UTC),
     )
     fields.update(kw)
@@ -117,6 +118,28 @@ def test_list_calendars(client, mock_calendar_service):
     data = resp.json()
     assert len(data) == 1
     assert data[0]["month"] == 5
+
+
+def test_read_area_policy(client, mock_calendar_service):
+    mock_calendar_service.get_new_calendar_area_policy.return_value = "three_areas"
+
+    resp = client.get("/api/calendars/area-policy")
+
+    assert resp.status_code == 200
+    assert resp.json() == {"new_calendar_area_policy": "three_areas"}
+
+
+def test_switch_area_policy_for_selected_draft(client, mock_calendar_service):
+    resp = client.put(
+        "/api/calendars/area-policy",
+        json={"policy": "pista_disponible", "calendar_id": "jan-2027"},
+    )
+
+    assert resp.status_code == 200
+    assert resp.json() == {"new_calendar_area_policy": "pista_disponible"}
+    mock_calendar_service.set_area_policy.assert_called_once_with(
+        actor_id="test-user", policy="pista_disponible", calendar_id="jan-2027",
+    )
 
 
 # ---------------------------------------------------------------------------

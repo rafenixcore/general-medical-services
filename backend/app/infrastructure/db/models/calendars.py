@@ -19,6 +19,11 @@ class CalendarModel(Base):
         default="manual",
         server_default=text("'manual'"),
     )
+    area_policy: Mapped[str] = mapped_column(
+        String(30), nullable=False, default="three_areas", server_default=text("'three_areas'"),
+    )
+    area_policy_changed_by: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    area_policy_changed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_by: Mapped[str | None] = mapped_column(String(36), nullable=True)
     approved_by: Mapped[str | None] = mapped_column(String(36), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

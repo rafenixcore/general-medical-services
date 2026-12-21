@@ -525,8 +525,12 @@ def generate_workload_pdf(data: dict) -> bytes:
     story.append(_make_table(summary_data, col_widths=[6 * cm, 10 * cm]))
     story.append(Spacer(1, 4 * mm))
 
-    headers = ["Médico", "Rango", "Sexo", "Depto", "Emerg", "Pista", "Disp.", "Total"]
-    col_widths = [4 * cm, 2.5 * cm, 1.5 * cm, 2.5 * cm, 1.8 * cm, 1.5 * cm, 1.8 * cm, 1.8 * cm]
+    area_codes = data.get("area_codes", ["emergencia", "pista", "disponible"])
+    headers = ["Médico", "Rango", "Sexo", "Depto"] + [
+        {"emergencia": "Emerg", "pista": "Pista", "disponible": "Disp."}.get(area, area)
+        for area in area_codes
+    ] + ["Total"]
+    col_widths = [4 * cm, 2.5 * cm, 1.5 * cm, 2.5 * cm] + [1.8 * cm] * len(area_codes) + [1.8 * cm]
     rows = [headers]
     for entry in data.get("entries", []):
         rows.append([
@@ -534,9 +538,7 @@ def generate_workload_pdf(data: dict) -> bytes:
             entry.get("rank") or "—",
             _sex_label(entry.get("sex")) or "—",
             entry.get("department") or "—",
-            str(entry.get("emergencia", 0)),
-            str(entry.get("pista", 0)),
-            str(entry.get("disponible", 0)),
+            *[str(entry.get(area, 0)) for area in area_codes],
             str(entry["total"]),
         ])
 

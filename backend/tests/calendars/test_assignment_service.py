@@ -230,6 +230,53 @@ def test_assign_doctor_to_slot(db_session) -> None:
     )
 
 
+def test_two_area_calendar_rejects_emergency_assignment(db_session) -> None:
+    calendar, version = _create_calendar_and_version(db_session)
+    calendar.area_policy = "pista_disponible"
+    doctor = _create_doctor(db_session)
+    db_session.flush()
+
+    with pytest.raises(CalendarServiceError) as exc:
+        _make_assignment_service(db_session).assign_doctor(
+            actor_id="actor-001", version_id=version.id, doctor_id=doctor.id,
+            date=datetime.date(2026, 5, 15), service_area_id=_AREA_ID,
+            force_warnings=[],
+        )
+
+    assert exc.value.code == "area_not_in_calendar"
+
+
+def test_informational_doctor_cannot_be_forced_into_pista(db_session) -> None:
+    _calendar, version = _create_calendar_and_version(db_session)
+    doctor = _create_doctor(db_session, allowed_area_ids=["area-pista"])
+    doctor.scheduling_category = "emergency_informational"
+    db_session.flush()
+
+    with pytest.raises(CalendarServiceError) as exc:
+        _make_assignment_service(db_session).assign_doctor(
+            actor_id="actor-001", version_id=version.id, doctor_id=doctor.id,
+            date=datetime.date(2026, 5, 15), service_area_id="area-pista",
+            force_warnings=[],
+        )
+
+    assert exc.value.code == "doctor_informational"
+
+
+def test_informational_doctor_is_absent_from_candidate_lists(db_session) -> None:
+    _calendar, version = _create_calendar_and_version(db_session)
+    doctor = _create_doctor(db_session, allowed_area_ids=["area-pista"])
+    doctor.scheduling_category = "emergency_informational"
+    db_session.flush()
+
+    result = _make_assignment_service(db_session).get_eligible_doctors_for_slot(
+        version_id=version.id, target_date=datetime.date(2026, 5, 15),
+        service_area_id="area-pista", strict=False,
+    )
+
+    assert doctor.id not in {item["doctor"].id for item in result["eligible"]}
+    assert doctor.id not in {item["doctor_id"] for item in result["unavailable"]}
+
+
 # ---------------------------------------------------------------------------
 # test_assign_to_approved_version_raises
 # ---------------------------------------------------------------------------

@@ -45,8 +45,11 @@ class _AreaMapper:
     def code(self, uuid: str) -> str:
         return self._uuid_to_code.get(uuid, uuid)
 
-    def missing_required_codes(self) -> list[str]:
-        return [code for code in REQUIRED_AREA_CODES if code not in self._code_to_uuid]
+    def missing_required_codes(self, required_codes: list[str] | None = None) -> list[str]:
+        return [
+            code for code in (required_codes or REQUIRED_AREA_CODES)
+            if code not in self._code_to_uuid
+        ]
 
 
 class GenerationService:
@@ -84,6 +87,10 @@ class GenerationService:
         calendar = self.calendar_repo.get_calendar_by_id(calendar_id)
         if calendar is None:
             raise CalendarServiceError("calendar_not_found", f"Calendar {calendar_id} not found.")
+        required_codes = (
+            ["pista", "disponible"]
+            if calendar.area_policy == "pista_disponible" else REQUIRED_AREA_CODES
+        )
 
         version = self.calendar_repo.get_latest_version(calendar_id)
         if version is None:
@@ -108,7 +115,7 @@ class GenerationService:
 
         # Build code↔uuid mapper so the domain engine works with logical codes
         mapper = _AreaMapper(self.calendar_repo.session)
-        missing_area_codes = mapper.missing_required_codes()
+        missing_area_codes = mapper.missing_required_codes(required_codes)
         if missing_area_codes:
             raise CalendarServiceError(
                 "generation_configuration_incomplete",
@@ -117,7 +124,10 @@ class GenerationService:
             )
 
         # Load all service-active doctors
-        doctors = self.doctor_repo.list_service_active()
+        doctors = [
+            doctor for doctor in self.doctor_repo.list_service_active()
+            if doctor.scheduling_category == "calendar"
+        ]
 
         # Load allowed areas per doctor — convert UUIDs → codes for the domain engine
         allowed_areas: dict[str, list[str]] = {}
@@ -178,7 +188,7 @@ class GenerationService:
             existing_assignments=existing_dicts,
             historical_assignments=historical_dicts,
             mission_assignments=mission_assignments_raw,
-            required_areas=REQUIRED_AREA_CODES,
+            required_areas=required_codes,
             area_weights=AREA_WEIGHTS,
             monthly_service_targets={d.id: d.monthly_service_target for d in doctors},
             monthly_service_maxes={d.id: d.monthly_service_max for d in doctors},
@@ -294,6 +304,10 @@ class GenerationService:
         calendar = self.calendar_repo.get_calendar_by_id(calendar_id)
         if calendar is None:
             raise CalendarServiceError("calendar_not_found", f"Calendar {calendar_id} not found.")
+        required_codes = (
+            ["pista", "disponible"]
+            if calendar.area_policy == "pista_disponible" else REQUIRED_AREA_CODES
+        )
 
         version = self.calendar_repo.get_latest_version(calendar_id)
         if version is None:
@@ -311,9 +325,15 @@ class GenerationService:
 
         # Build code↔uuid mapper
         mapper = _AreaMapper(self.calendar_repo.session)
+        gaps = [gap for gap in gaps if mapper.code(gap.service_area_id) in required_codes]
+        if not gaps:
+            return {"filled": 0, "remaining": 0, "message": "No hay huecos por llenar."}
 
         # Load all service-active doctors
-        doctors = self.doctor_repo.list_service_active()
+        doctors = [
+            doctor for doctor in self.doctor_repo.list_service_active()
+            if doctor.scheduling_category == "calendar"
+        ]
 
         # Load allowed areas per doctor (UUIDs → codes)
         allowed_areas: dict[str, list[str]] = {}
@@ -374,7 +394,7 @@ class GenerationService:
             existing_assignments=existing_dicts,
             historical_assignments=historical_dicts,
             mission_assignments=mission_assignments_raw,
-            required_areas=REQUIRED_AREA_CODES,
+            required_areas=required_codes,
             area_weights=AREA_WEIGHTS,
             monthly_service_targets={d.id: d.monthly_service_target for d in doctors},
             monthly_service_maxes={d.id: d.monthly_service_max for d in doctors},

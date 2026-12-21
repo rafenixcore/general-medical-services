@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { doctorsApi } from "../../api/doctors";
 import { DoctorList } from "./DoctorList";
 import { DoctorForm } from "./DoctorForm";
 import { DoctorsByDay } from "./DoctorsByDay";
@@ -15,6 +17,8 @@ export function DoctorsPage() {
   const [showForm, setShowForm] = useState(false);
   const [tab, setTab] = useState<Tab>("list");
   const { currentUser } = useAuth();
+  const { data: roster } = useQuery({ queryKey: ["doctors", "all"], queryFn: () => doctorsApi.list("all") });
+  const informationalDoctors = (roster?.items ?? []).filter(d => d.scheduling_category === "emergency_informational");
   const isEncargadoPlus = currentUser && (currentUser.role === "encargado" || currentUser.role === "admin");
 
   return (
@@ -72,6 +76,13 @@ export function DoctorsPage() {
 
         {tab === "list" ? (
           <>
+            <section aria-labelledby="emergency-informational-heading" style={{ marginBottom: 20 }}>
+              <h3 id="emergency-informational-heading">Emergencia — informativo</h3>
+              {informationalDoctors.length < 9 && <p role="status">Aviso: faltan {9 - informationalDoctors.length} registros del padrón conciliado.</p>}
+              {informationalDoctors.length === 0 ? <p>No hay médicos informativos registrados.</p> : (
+                <ul>{informationalDoctors.map(doctor => <li key={doctor.id}>{doctor.name}</li>)}</ul>
+              )}
+            </section>
             <DoctorList
               onAdd={() => { setEditingDoctor(undefined); setShowForm(true); }}
               onEdit={doc => { setEditingDoctor(doc); setShowForm(true); }}

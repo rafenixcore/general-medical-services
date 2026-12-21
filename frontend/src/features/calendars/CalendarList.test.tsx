@@ -7,6 +7,9 @@ import { calendarsApi } from "../../api/calendars";
 vi.mock("../../api/calendars", () => ({
   calendarsApi: {
     list: vi.fn().mockResolvedValue([]),
+    getAreaPolicy: vi.fn().mockResolvedValue({ new_calendar_area_policy: "three_areas" }),
+    setAreaPolicy: vi.fn().mockResolvedValue({ new_calendar_area_policy: "pista_disponible" }),
+    getGrid: vi.fn().mockResolvedValue({ version: { status: "draft" }, slots: [] }),
     create: vi.fn().mockResolvedValue({
       id: "cal-1",
       year: 2026,
@@ -32,6 +35,30 @@ function renderList() {
 }
 
 describe("CalendarList", () => {
+  it("permite guardar explícitamente Pista y Disponible para calendarios nuevos", async () => {
+    renderList();
+    const userEvent = await import("@testing-library/user-event");
+    const policyRadios = await screen.findAllByRole("radio");
+    await userEvent.default.click(policyRadios[1]);
+    await userEvent.default.click(screen.getByRole("button", { name: /Guardar política/i }));
+    await waitFor(() => expect(calendarsApi.setAreaPolicy).toHaveBeenCalledWith("pista_disponible", undefined));
+  });
+
+  it("permite aplicar la política al calendario vacío en borrador elegido", async () => {
+    vi.mocked(calendarsApi.list).mockResolvedValueOnce([{
+      id: "jan-2027", year: 2027, month: 1, status: "draft", generation_mode: "manual",
+      area_policy: "three_areas", created_by: null, approved_by: null,
+      created_at: "", updated_at: "", approved_at: null,
+    }]);
+    renderList();
+    const userEvent = await import("@testing-library/user-event");
+    const target = await screen.findByRole("option", { name: "Enero 2027" });
+    await userEvent.default.selectOptions(target.parentElement as HTMLSelectElement, "jan-2027");
+    await userEvent.default.click((await screen.findAllByRole("radio"))[1]);
+    await userEvent.default.click(screen.getByRole("button", { name: /Guardar política/i }));
+    await waitFor(() => expect(calendarsApi.setAreaPolicy).toHaveBeenCalledWith("pista_disponible", "jan-2027"));
+  });
+
   it("habilita calendarios en modo manual para que abran vacíos", async () => {
     renderList();
     const userEvent = await import("@testing-library/user-event");

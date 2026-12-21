@@ -295,7 +295,7 @@ describe("MissionView", () => {
           monthly_service_max: 3,
           monthly_service_limit_mode: "hard",
           availability_mode: "monthly",
-          allowed_area_ids: [],
+          allowed_area_ids: [], scheduling_category: "calendar",
         },
       ],
     });

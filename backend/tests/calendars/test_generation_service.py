@@ -219,6 +219,29 @@ def test_generate_assigns_doctors(db_session) -> None:
     assert version.status == "draft"
 
 
+def test_two_area_generation_excludes_emergency_and_informational_doctors(db_session) -> None:
+    _seed_service_areas(db_session)
+    calendar, version = _create_calendar_and_version(db_session)
+    calendar.area_policy = "pista_disponible"
+    informational = _create_doctor(
+        db_session, name="Dr. Emergencia Informativa",
+        allowed_area_ids=[_AREA_EMERGENCIA, _AREA_PISTA, _AREA_DISPONIBLE],
+    )
+    informational.scheduling_category = "emergency_informational"
+    _create_doctor(db_session, name="Dr. Pista", allowed_area_ids=[_AREA_PISTA])
+    _create_doctor(db_session, name="Dr. Disponible", allowed_area_ids=[_AREA_DISPONIBLE])
+    db_session.flush()
+
+    summary = _make_generation_service(db_session).generate(
+        actor_id="actor-001", calendar_id=calendar.id,
+    )
+    assignments = CalendarRepository(db_session).list_assignments(version.id)
+
+    assert summary.total_slots == 56
+    assert all(a.service_area_id in {_AREA_PISTA, _AREA_DISPONIBLE} for a in assignments)
+    assert all(a.doctor_id != informational.id for a in assignments)
+
+
 def test_generate_reports_missing_required_service_areas(db_session) -> None:
     calendar, _version = _create_calendar_and_version(db_session)
 

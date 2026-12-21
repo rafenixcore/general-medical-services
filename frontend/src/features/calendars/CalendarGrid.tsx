@@ -191,6 +191,7 @@ export function CalendarGrid() {
   for (const r of ranksData ?? []) rankMap[r.id] = r;
 
   const sortedAreaIds = [...(serviceAreasData ?? []) as ServiceAreaRead[]]
+    .filter(a => data?.calendar.area_policy !== "pista_disponible" || [a.code, a.display_name].some(value => ["pista", "disponible"].includes(value.toLowerCase())))
     .sort((a, b) => {
       const order = ["Emergencia", "Pista", "Disponible"];
       return order.indexOf(a.display_name) - order.indexOf(b.display_name);

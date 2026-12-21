@@ -9,7 +9,16 @@ def test_alembic_has_single_head():
 
     heads = script.get_heads()
     assert len(heads) == 1, f"Expected single head, got: {heads}"
-    assert heads == ["20261116_0045"]
+    assert heads == ["20261221_0046"]
+
+
+def test_calendar_policy_and_doctor_category_have_migration():
+    script = ScriptDirectory.from_config(Config("alembic.ini"))
+    migration_sources = "\n".join(
+        inspect.getsource(revision.module) for revision in script.walk_revisions()
+    )
+    assert "area_policy" in migration_sources
+    assert "scheduling_category" in migration_sources
 
 
 def test_set_password_tokens_table_has_migration():

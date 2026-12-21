@@ -18,6 +18,7 @@ from backend.app.schemas.doctors import (
     DoctorByDepartmentResponse,
     DoctorListResponse,
     DoctorRead,
+    SetSchedulingCategoryRequest,
     UpdateDoctorRequest,
 )
 
@@ -43,6 +44,30 @@ def _to_read(doctor, repo: DoctorRepository) -> DoctorRead:
     data = DoctorRead.model_validate(doctor)
     data.allowed_area_ids = repo.get_allowed_areas(doctor.id)
     return data
+
+
+@router.put("/{doctor_id}/scheduling-category", response_model=DoctorRead)
+def set_scheduling_category(
+    doctor_id: str,
+    payload: SetSchedulingCategoryRequest,
+    current_user: Annotated[UserModel, Depends(require_permission("manage_doctors"))],
+    service: Annotated[DoctorService, Depends(get_doctor_service)],
+    session: Annotated[Session, Depends(get_db_session)],
+) -> DoctorRead:
+    try:
+        doctor = service.set_scheduling_category(
+            actor_id=current_user.id, doctor_id=doctor_id, category=payload.category,
+        )
+    except DoctorServiceError as exc:
+        http_status = (
+            status.HTTP_404_NOT_FOUND if exc.code == "doctor_not_found"
+            else status.HTTP_422_UNPROCESSABLE_ENTITY
+        )
+        raise HTTPException(
+            status_code=http_status, detail={"code": exc.code, "message": exc.message},
+        ) from exc
+    session.commit()
+    return _to_read(doctor, DoctorRepository(session))
 
 
 @router.get("", response_model=DoctorListResponse)

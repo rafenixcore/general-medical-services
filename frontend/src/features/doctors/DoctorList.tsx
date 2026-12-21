@@ -63,6 +63,11 @@ export function DoctorList({ onAdd, onEdit }: Props) {
   const areaMap = Object.fromEntries(
     (serviceAreas ?? []).map((a: ServiceAreaRead) => [a.id, a.display_name])
   );
+  const operationalAreaIds = (ids: string[]) => ids.filter(id => {
+    const area = (serviceAreas ?? []).find((item: ServiceAreaRead) => item.id === id);
+    const identity = `${area?.code ?? ""} ${area?.display_name ?? ""}`.toLowerCase();
+    return identity.includes("pista") || identity.includes("disponible");
+  });
   const reasonMap = Object.fromEntries((deactivationReasons ?? []).map(r => [r.id, r.display_name]));
 
   const [deleteTarget, setDeleteTarget] = useState<DoctorRead | null>(null);
@@ -90,7 +95,7 @@ export function DoctorList({ onAdd, onEdit }: Props) {
   if (isLoading) return <p className="loading-text">Cargando medicos…</p>;
   if (error) return <p className="error-text">Error al cargar medicos.</p>;
 
-  const doctors = data?.items ?? [];
+  const doctors = (data?.items ?? []).filter(doc => doc.scheduling_category !== "emergency_informational");
   const normalizedSearch = normalizeText(searchTerm);
   const filteredDoctors = normalizedSearch
     ? doctors.filter(doc => normalizeText(doc.name).includes(normalizedSearch))
@@ -106,7 +111,7 @@ export function DoctorList({ onAdd, onEdit }: Props) {
         <div className="feature-title">
           <Users size={20} />
           <h2>Medicos</h2>
-          <span className="count-badge">{data?.total ?? 0}</span>
+          <span className="count-badge">{doctors.length}</span>
         </div>
         <div className="feature-actions">
           <label className="toggle-label">
@@ -203,13 +208,13 @@ export function DoctorList({ onAdd, onEdit }: Props) {
                     </span>
                   </td>
                   <td className="cell-areas">
-                    {doc.allowed_area_ids.length === 0
+                    {operationalAreaIds(doc.allowed_area_ids).length === 0
                       ? <span className="no-areas">—</span>
                       : (
                         <div className="area-tooltip-wrapper">
-                          <span className="area-count">{doc.allowed_area_ids.length} área(s)</span>
+                          <span className="area-count">{operationalAreaIds(doc.allowed_area_ids).length} área(s)</span>
                           <span className="area-tooltip">
-                            {doc.allowed_area_ids.map(id => areaMap[id] ?? id).join(", ")}
+                            {operationalAreaIds(doc.allowed_area_ids).map(id => areaMap[id] ?? id).join(", ")}
                           </span>
                         </div>
                       )}
@@ -238,7 +243,7 @@ export function DoctorList({ onAdd, onEdit }: Props) {
           doctor={selectedDoctor}
           rankName={selectedDoctor.rank_id ? rankMap[selectedDoctor.rank_id] : undefined}
           departmentName={selectedDoctor.department_id ? departmentMap[selectedDoctor.department_id] : undefined}
-          areaNames={selectedDoctor.allowed_area_ids.map(id => areaMap[id] ?? id)}
+          areaNames={operationalAreaIds(selectedDoctor.allowed_area_ids).map(id => areaMap[id] ?? id)}
           availability={availability ?? []}
           inactiveReasonName={
             selectedDoctor.service_inactive_reason_id

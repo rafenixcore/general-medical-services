@@ -90,6 +90,12 @@ class ReportService:
             raise ValueError("Calendario no encontrado")
 
         assignments = self.calendar_repo.list_assignments(version.id)
+        if getattr(calendar, "area_policy", None) == "pista_disponible":
+            allowed_ids = {
+                area.id for area in self.calendar_repo.list_service_areas()
+                if area.code in ("pista", "disponible")
+            }
+            assignments = [a for a in assignments if a.service_area_id in allowed_ids]
 
         wb = openpyxl.Workbook()
         ws = wb.active
@@ -339,7 +345,7 @@ class ReportService:
             )
             filtered_doctor_ids = {d.id for d in doctors}
 
-        # Collect all service areas
+        # Collect service areas; each month contributes only the areas in its own policy.
         service_areas = self.calendar_repo.list_service_areas()
         if area:
             service_areas = [sa for sa in service_areas if sa.display_name == area or sa.id == area]
@@ -359,6 +365,13 @@ class ReportService:
             while (y < year_end) or (y == year_end and m <= month_end):
                 last_day = monthrange(y, m)[1]
                 calendar_obj = self.calendar_repo.get_calendar_by_period(y, m)
+                if calendar_obj and getattr(calendar_obj, "area_policy", None) == "pista_disponible" and sa.code == "emergencia":
+                    if m == 12:
+                        y += 1
+                        m = 1
+                    else:
+                        m += 1
+                    continue
                 version = None
                 assignments = []
                 if calendar_obj:
@@ -393,6 +406,8 @@ class ReportService:
 
             total = covered + uncovered
             pct = round((covered / total) * 100, 1) if total > 0 else 0.0
+            if total == 0:
+                continue
             by_area_data.append({
                 "area_id": sa.id,
                 "area_name": sa.display_name,
@@ -453,21 +468,26 @@ class ReportService:
         if version:
             assignments = self.calendar_repo.list_assignments(version.id)
 
+        service_areas = self.calendar_repo.list_service_areas()
+        if calendar_obj and getattr(calendar_obj, "area_policy", None) == "pista_disponible":
+            service_areas = [sa for sa in service_areas if sa.code in ("pista", "disponible")]
+        allowed_area_ids = {sa.id for sa in service_areas}
+        assignments = [a for a in assignments if a.service_area_id in allowed_area_ids]
+
         # Filter by area
         area_ids: set[str] | None = None
         if area:
-            service_areas = self.calendar_repo.list_service_areas()
             area_ids = {sa.id for sa in service_areas if sa.display_name == area or sa.id == area}
 
         filtered_assignments = [
             a for a in assignments
             if a.doctor_id in filtered_ids
-            and (not area_ids or a.service_area_id in area_ids)
+            and (area_ids is None or a.service_area_id in area_ids)
         ]
 
         # Build area name map
         area_names = {}
-        for sa in self.calendar_repo.list_service_areas():
+        for sa in service_areas:
             area_names[sa.id] = sa.display_name
 
         # Per-doctor aggregation
@@ -481,16 +501,14 @@ class ReportService:
                     "rank": doc.rank.name if doc and doc.rank else None,
                     "sex": doc.sex if doc else None,
                     "department": doc.department.name if doc and doc.department else None,
-                    "emergencia": 0,
-                    "pista": 0,
-                    "disponible": 0,
+                    **{sa.code: 0 for sa in service_areas},
                     "total": 0,
                     "details": [],
                 }
             e = entries[a.doctor_id]
             area_display = area_names.get(a.service_area_id, a.service_area_id)
             area_key = area_display.lower().replace(" ", "_")
-            if area_key in ("emergencia", "pista", "disponible"):
+            if area_key in e:
                 e[area_key] += 1
             e["total"] += 1
             e["details"].append({
@@ -518,6 +536,7 @@ class ReportService:
         period_label = f"{month}/{year}"
         return {
             "period_label": period_label,
+            "area_codes": [sa.code for sa in service_areas],
             "total_services": total_services,
             "active_doctors": active_doctors,
             "avg_per_doctor": avg_per_doctor,
@@ -689,6 +708,10 @@ class ReportService:
 
         assignments = self.calendar_repo.list_assignments(version.id)
 
+        if getattr(calendar, "area_policy", None) == "pista_disponible":
+            allowed_ids = {a.id for a in self.calendar_repo.list_service_areas() if a.code in ("pista", "disponible")}
+            assignments = [a for a in assignments if a.service_area_id in allowed_ids]
+
         # If week_id is specified, filter to only that week's date range
         if week_id:
             week = self.calendar_repo.get_week_by_id(week_id)
@@ -814,7 +837,11 @@ class ReportService:
             }
 
         area_list = self.calendar_repo.list_service_areas()
+        if getattr(calendar, "area_policy", None) == "pista_disponible":
+            area_list = [a for a in area_list if a.code in ("pista", "disponible")]
         areas = sorted(area_list, key=lambda a: ["emergencia", "pista", "disponible"].index(a.code))
+        area_ids = {area.id for area in areas}
+        assignments = [a for a in assignments if a.service_area_id in area_ids]
 
         # Build cell grid: keyed by full date to avoid collisions from
         # cross-boundary days (e.g., Apr 28 and May 28 in the same calendar
@@ -845,6 +872,8 @@ class ReportService:
             if adj_version is None:
                 return
             for a in self.calendar_repo.list_assignments(adj_version.id):
+                if a.service_area_id not in area_ids:
+                    continue
                 date_str = a.service_date.isoformat()
                 if date_str not in adjacent_cells:
                     adjacent_cells[date_str] = {}

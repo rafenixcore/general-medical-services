@@ -1,4 +1,6 @@
-from pydantic import BaseModel, Field, model_validator
+from typing import Literal
+
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 
 class DoctorRead(BaseModel):
@@ -12,6 +14,7 @@ class DoctorRead(BaseModel):
     notes: str | None
     active: bool
     service_active: bool
+    scheduling_category: str
     service_inactive_reason_id: str | None
     service_inactive_detail: str | None
     participa_misiones: bool
@@ -26,6 +29,13 @@ class DoctorRead(BaseModel):
     allowed_area_ids: list[str] = []
     removed_assignments: int | None = None
     affected_calendar_ids: list[str] | None = None
+
+    @field_validator("scheduling_category", mode="before")
+    @classmethod
+    def default_unsaved_category(cls, value: str | None) -> str:
+        # SQLAlchemy's column default is assigned on INSERT; route doubles and
+        # freshly constructed models may still expose None before the flush.
+        return value or "calendar"
 
     model_config = {"from_attributes": True}
 
@@ -77,6 +87,10 @@ class UpdateDoctorRequest(BaseModel):
     monthly_service_limit_mode: str | None = Field(default=None, pattern="^(warn_only|hard_limit)$")
     availability_mode: str | None = Field(default=None, pattern="^(fixed|monthly)$")
     allowed_area_ids: list[str] | None = None
+
+
+class SetSchedulingCategoryRequest(BaseModel):
+    category: Literal["calendar", "emergency_informational"]
 
 
 class DeactivateDoctorServiceRequest(BaseModel):

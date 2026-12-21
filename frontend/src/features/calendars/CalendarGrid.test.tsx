@@ -11,7 +11,7 @@ import { ApiError } from "../../api/client";
 vi.mock("../../api/calendars", () => ({
   calendarsApi: {
     getGrid: vi.fn().mockResolvedValue({
-      calendar: { id: "c1", year: 2026, month: 5, status: "draft", generation_mode: "manual", created_by: null, approved_by: null, created_at: "", updated_at: "", approved_at: null },
+      calendar: { id: "c1", year: 2026, month: 5, status: "draft", generation_mode: "manual", area_policy: "three_areas", created_by: null, approved_by: null, created_at: "", updated_at: "", approved_at: null },
       version: { id: "v1", calendar_id: "c1", version_number: 1, status: "draft", created_by: null, reason: null, created_at: "" },
       slots: [
         { service_date: "2026-05-04", service_area_id: "area-1", assignment: { id: "a1", doctor_id: "d1", assignment_source: "generated", rationale: null, override_justification: null, created_by: null, created_at: "", calendar_version_id: "v1", service_date: "2026-05-04", service_area_id: "area-1" }, has_warning: false, warning_message: null },
@@ -114,7 +114,7 @@ describe("CalendarGrid", () => {
   it("no muestra botón Generar calendario con reglas (modo manual, FEATURE_MANUAL_ONLY)", async () => {
     vi.mocked(calendarsApi.listWeeks).mockResolvedValueOnce(allDraftWeeks);
     vi.mocked(calendarsApi.getGrid).mockResolvedValueOnce({
-      calendar: { id: "c1", year: 2026, month: 5, status: "draft", generation_mode: "manual", created_by: null, approved_by: null, created_at: "", updated_at: "", approved_at: null },
+      calendar: { id: "c1", year: 2026, month: 5, status: "draft", generation_mode: "manual", area_policy: "three_areas", created_by: null, approved_by: null, created_at: "", updated_at: "", approved_at: null },
       version: { id: "v1", calendar_id: "c1", version_number: 1, status: "draft", created_by: null, reason: null, created_at: "" },
       slots: [],
       gaps: [],
@@ -167,6 +167,18 @@ describe("CalendarGrid", () => {
     expect(dotStyles.some(s => /#16a34a|rgb\(22,\s*163,\s*74\)/.test(s))).toBe(true);
   });
 
+  it("solo muestra Pista y Disponible para un calendario con política de dos áreas", async () => {
+    vi.mocked(calendarsApi.getGrid).mockResolvedValueOnce({
+      calendar: { id: "c1", year: 2027, month: 1, status: "draft", generation_mode: "manual", area_policy: "pista_disponible", created_by: null, approved_by: null, created_at: "", updated_at: "", approved_at: null },
+      version: { id: "v1", calendar_id: "c1", version_number: 1, status: "draft", created_by: null, reason: null, created_at: "" },
+      slots: [], gaps: [],
+    });
+    renderGrid();
+    expect(await screen.findByText("Pista")).toBeInTheDocument();
+    expect(screen.getByText("Disponible")).toBeInTheDocument();
+    expect(screen.queryByText("Emergencia")).not.toBeInTheDocument();
+  });
+
   it("muestra '+ Asignar médico' en áreas vacías en modo draft", async () => {
     renderGrid();
     const assignLabels = await screen.findAllByText("+ Asignar médico");
@@ -186,7 +198,7 @@ describe("CalendarGrid", () => {
 
   it("muestra celdas vacías cuando no hay slots en modo draft", async () => {
     vi.mocked(calendarsApi.getGrid).mockResolvedValueOnce({
-      calendar: { id: "c1", year: 2026, month: 5, status: "draft", generation_mode: "manual", created_by: null, approved_by: null, created_at: "", updated_at: "", approved_at: null },
+      calendar: { id: "c1", year: 2026, month: 5, status: "draft", generation_mode: "manual", area_policy: "three_areas", created_by: null, approved_by: null, created_at: "", updated_at: "", approved_at: null },
       version: { id: "v1", calendar_id: "c1", version_number: 1, status: "draft", created_by: null, reason: null, created_at: "" },
       slots: [],
       gaps: [],
@@ -200,7 +212,7 @@ describe("CalendarGrid", () => {
 
   it("no muestra generación ni edición global en modo aprobado", async () => {
     vi.mocked(calendarsApi.getGrid).mockResolvedValueOnce({
-      calendar: { id: "c1", year: 2026, month: 5, status: "draft", generation_mode: "manual", created_by: null, approved_by: null, created_at: "", updated_at: "", approved_at: null },
+      calendar: { id: "c1", year: 2026, month: 5, status: "draft", generation_mode: "manual", area_policy: "three_areas", created_by: null, approved_by: null, created_at: "", updated_at: "", approved_at: null },
       version: { id: "v1", calendar_id: "c1", version_number: 1, status: "approved", created_by: null, reason: null, created_at: "" },
       slots: [],
       gaps: [],
@@ -233,7 +245,7 @@ describe("CalendarGrid", () => {
 
   it("muestra estado parcial cuando solo algunas semanas están aprobadas", async () => {
     vi.mocked(calendarsApi.getGrid).mockResolvedValueOnce({
-      calendar: { id: "c1", year: 2026, month: 5, status: "partial", generation_mode: "manual", created_by: null, approved_by: null, created_at: "", updated_at: "", approved_at: null },
+      calendar: { id: "c1", year: 2026, month: 5, status: "partial", generation_mode: "manual", area_policy: "three_areas", created_by: null, approved_by: null, created_at: "", updated_at: "", approved_at: null },
       version: { id: "v1", calendar_id: "c1", version_number: 1, status: "draft", created_by: null, reason: null, created_at: "" },
       slots: [],
       gaps: [],
@@ -319,7 +331,7 @@ describe("CalendarGrid", () => {
 
   it("no muestra botones de aprobar semana si el calendario está aprobado", async () => {
     vi.mocked(calendarsApi.getGrid).mockResolvedValueOnce({
-      calendar: { id: "c1", year: 2026, month: 5, status: "approved", generation_mode: "manual", created_by: null, approved_by: null, created_at: "", updated_at: "", approved_at: null },
+      calendar: { id: "c1", year: 2026, month: 5, status: "approved", generation_mode: "manual", area_policy: "three_areas", created_by: null, approved_by: null, created_at: "", updated_at: "", approved_at: null },
       version: { id: "v1", calendar_id: "c1", version_number: 1, status: "approved", created_by: null, reason: null, created_at: "" },
       slots: [],
       gaps: [],

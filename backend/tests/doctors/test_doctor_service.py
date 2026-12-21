@@ -6,7 +6,7 @@ import pytest
 from backend.app.application.action_alerts.service import ActionAlertService
 from backend.app.application.doctors.service import DoctorService
 from backend.app.application.catalogs.service import CatalogService
-from backend.app.infrastructure.db.models.catalogs import DeactivationReasonModel
+from backend.app.infrastructure.db.models.catalogs import DeactivationReasonModel, ServiceAreaModel
 from backend.app.infrastructure.db.models.doctors import DoctorModel
 from backend.app.infrastructure.db.models.missions import (
     MissionAssignmentModel,
@@ -18,10 +18,36 @@ from backend.app.infrastructure.repositories.catalogs import CatalogRepository
 from backend.app.application.doctors.errors import DoctorServiceError
 from backend.app.infrastructure.repositories.doctors import DoctorRepository
 from backend.app.infrastructure.repositories.missions import MissionRepository
+from backend.app.schemas.doctors import DoctorRead
 
 
 def _make_service(db_session) -> DoctorService:
     return DoctorService(DoctorRepository(db_session))
+
+
+def test_classifying_informational_doctor_preserves_area_choices(db_session) -> None:
+    now = datetime.now(UTC)
+    db_session.add(ServiceAreaModel(
+        id="emergency-area", code="emergencia", display_name="Emergencia",
+        active=True, required_for_daily_coverage=True, load_weight=3,
+        created_at=now, updated_at=now,
+    ))
+    db_session.flush()
+    service = _make_service(db_session)
+    doctor = service.create_doctor(
+        actor_id="manager", name="Doctor de Emergencia", sex="female",
+        whatsapp_phone="+18095551234", allowed_area_ids=["emergency-area"],
+    )
+
+    service.set_scheduling_category(
+        actor_id="manager", doctor_id=doctor.id, category="emergency_informational",
+    )
+
+    assert doctor.scheduling_category == "emergency_informational"
+    assert doctor.scheduling_category_changed_by == "manager"
+    assert doctor.scheduling_category_changed_at is not None
+    assert DoctorRepository(db_session).get_allowed_areas(doctor.id) == ["emergency-area"]
+    assert DoctorRead.model_validate(doctor).scheduling_category == "emergency_informational"
 
 
 def _make_alerting_service(db_session) -> DoctorService:

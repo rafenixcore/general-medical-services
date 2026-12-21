@@ -26,6 +26,7 @@ def _strip_html(value: str | None) -> str | None:
 
 _MISSING = object()
 MAX_DOCTOR_NAME_LENGTH = 160
+SCHEDULING_CATEGORIES = {"calendar", "emergency_informational"}
 
 
 def _clean_name_part(value: str | None) -> str | None:
@@ -60,6 +61,29 @@ class DoctorService:
         self.mission_repo = mission_repo
         self.action_alerts = action_alerts
         self._last_cleanup_info: dict = {}
+
+    def set_scheduling_category(
+        self, *, actor_id: str, doctor_id: str, category: str
+    ) -> DoctorModel:
+        if category not in SCHEDULING_CATEGORIES:
+            raise DoctorServiceError("invalid_scheduling_category", "Categoría inválida.")
+        doctor = self.doctors.get_by_id(doctor_id)
+        if doctor is None:
+            raise DoctorServiceError("doctor_not_found", "Médico no encontrado.")
+        if doctor.scheduling_category == category:
+            return doctor
+        doctor.scheduling_category = category
+        doctor.scheduling_category_changed_by = actor_id
+        doctor.scheduling_category_changed_at = datetime.now(UTC)
+        doctor.updated_at = doctor.scheduling_category_changed_at
+        self.doctors.update(doctor)
+        if self.audit is not None:
+            self.audit.log_doctor_updated(
+                actor_id=actor_id,
+                doctor=doctor,
+                changed_fields={"scheduling_category": category},
+            )
+        return doctor
 
     def create_doctor(
         self,

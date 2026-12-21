@@ -14,6 +14,7 @@ class CalendarRead(BaseModel):
     month: int
     status: str
     generation_mode: CalendarGenerationMode
+    area_policy: Literal["three_areas", "pista_disponible"]
     created_by: str | None
     approved_by: str | None
     created_at: datetime
@@ -27,6 +28,15 @@ class CreateCalendarRequest(BaseModel):
     year: int = Field(ge=2020, le=2100)
     month: int = Field(ge=1, le=12)
     generation_mode: CalendarGenerationMode = "manual"
+
+
+class AreaPolicyRead(BaseModel):
+    new_calendar_area_policy: Literal["three_areas", "pista_disponible"]
+
+
+class SetAreaPolicyRequest(BaseModel):
+    policy: Literal["three_areas", "pista_disponible"]
+    calendar_id: str | None = None
 
 
 # --- Calendar Version ---

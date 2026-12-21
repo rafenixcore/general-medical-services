@@ -38,6 +38,31 @@ export function CalendarList({ onSelect }: Props) {
     queryKey: ["calendars"],
     queryFn: () => calendarsApi.list(),
   });
+  const { data: areaPolicy } = useQuery({ queryKey: ["calendar-area-policy"], queryFn: calendarsApi.getAreaPolicy });
+  const { data: emptyDrafts = [] } = useQuery({
+    queryKey: ["empty-draft-calendars", calendars.map(c => c.id)],
+    enabled: calendars.length > 0,
+    queryFn: async () => {
+      const drafts = calendars.filter(c => c.status === "draft");
+      const grids = await Promise.all(drafts.map(c => calendarsApi.getGrid(c.id)));
+      return drafts.filter((_, index) => grids[index].version.status === "draft" && grids[index].slots.every(slot => !slot.assignment));
+    },
+  });
+  const [selectedPolicy, setSelectedPolicy] = useState<CalendarRead["area_policy"] | null>(null);
+  const [draftCalendarId, setDraftCalendarId] = useState("");
+  const [policyMessage, setPolicyMessage] = useState("");
+
+  const policyMutation = useMutation({
+    mutationFn: () => calendarsApi.setAreaPolicy(selectedPolicy!, draftCalendarId || undefined),
+    onSuccess: () => {
+      setPolicyMessage("Política guardada.");
+      setSelectedPolicy(null);
+      queryClient.invalidateQueries({ queryKey: ["calendar-area-policy"] });
+      queryClient.invalidateQueries({ queryKey: ["calendars"] });
+      queryClient.invalidateQueries({ queryKey: ["calendar-grid"] });
+    },
+    onError: (err: unknown) => setPolicyMessage(err instanceof ApiError ? err.message : "No se pudo guardar la política."),
+  });
 
   const createMutation = useMutation({
     mutationFn: () => calendarsApi.create(formYear, formMonth, "manual"),
@@ -62,6 +87,27 @@ export function CalendarList({ onSelect }: Props) {
           <CalendarPlus size={16} /> Nuevo calendario
         </button>
       </div>
+
+      <section aria-labelledby="calendar-area-policy-heading" style={{ marginBottom: "1rem", padding: "0.85rem 1rem", border: "1px solid #e2e8f0", borderRadius: 8 }}>
+        <h3 id="calendar-area-policy-heading" style={{ margin: "0 0 0.6rem", fontSize: 15 }}>Áreas para calendarios nuevos</h3>
+        <div style={{ display: "flex", gap: "1rem", flexWrap: "wrap" }}>
+          <label><input type="radio" name="new-calendar-area-policy" checked={(selectedPolicy ?? areaPolicy?.new_calendar_area_policy) === "three_areas"} onChange={() => setSelectedPolicy("three_areas")} /> Emergencia, Pista y Disponible</label>
+          <label><input type="radio" name="new-calendar-area-policy" checked={(selectedPolicy ?? areaPolicy?.new_calendar_area_policy) === "pista_disponible"} onChange={() => setSelectedPolicy("pista_disponible")} /> Pista y Disponible</label>
+        </div>
+        {emptyDrafts.length > 0 && (
+          <label style={{ display: "block", marginTop: "0.65rem", fontSize: 13 }}>
+            Aplicar también a un calendario vacío en borrador
+            <select value={draftCalendarId} onChange={e => setDraftCalendarId(e.target.value)} style={{ marginLeft: 8 }}>
+              <option value="">Solo calendarios nuevos</option>
+              {emptyDrafts.map(c => <option key={c.id} value={c.id}>{MONTHS[c.month - 1]} {c.year}</option>)}
+            </select>
+          </label>
+        )}
+        <button className="btn-primary" style={{ marginTop: "0.65rem" }} disabled={!selectedPolicy || policyMutation.isPending} onClick={() => policyMutation.mutate()}>
+          {policyMutation.isPending ? "Guardando…" : "Guardar política"}
+        </button>
+        {policyMessage && <p role="status" style={{ margin: "0.5rem 0 0", fontSize: 13 }}>{policyMessage}</p>}
+      </section>
 
       {showForm && (
         <div style={{ background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: 8, padding: "1rem", marginBottom: "1rem" }}>

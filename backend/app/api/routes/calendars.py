@@ -16,6 +16,7 @@ from backend.app.infrastructure.db.session import get_db_session
 from backend.app.infrastructure.repositories.calendars import CalendarRepository
 from backend.app.infrastructure.repositories.notifications import NotificationRepository
 from backend.app.schemas.calendars import (
+    AreaPolicyRead,
     ApproveCalendarRequest,
     ApproveWeekRequest,
     AssignDoctorRequest,
@@ -38,6 +39,7 @@ from backend.app.schemas.calendars import (
     PendingNotificationGroup,
     PendingNotificationsRead,
     ReplaceAssignmentRequest,
+    SetAreaPolicyRequest,
     UnavailableDoctorRead,
     UnresolvedGapRead,
     WarningItem,
@@ -142,6 +144,9 @@ _ERROR_STATUS: dict[str, int] = {
     "calendar_not_deleted": status.HTTP_422_UNPROCESSABLE_ENTITY,
     "manual_only": status.HTTP_403_FORBIDDEN,
     "justification_required": status.HTTP_422_UNPROCESSABLE_ENTITY,
+    "calendar_policy_locked": status.HTTP_409_CONFLICT,
+    "area_not_in_calendar": status.HTTP_422_UNPROCESSABLE_ENTITY,
+    "doctor_informational": status.HTTP_422_UNPROCESSABLE_ENTITY,
 }
 
 
@@ -305,6 +310,32 @@ def list_calendars(
 ) -> list[CalendarRead]:
     calendars = service.list_calendars()
     return [CalendarRead.model_validate(c) for c in calendars]
+
+
+@router.get("/area-policy", response_model=AreaPolicyRead)
+def get_area_policy(
+    _user: Annotated[UserModel, Depends(require_permission("manage_calendars"))],
+    service: Annotated[CalendarService, Depends(get_calendar_service)],
+) -> AreaPolicyRead:
+    return AreaPolicyRead(new_calendar_area_policy=service.get_new_calendar_area_policy())
+
+
+@router.put("/area-policy", response_model=AreaPolicyRead)
+def set_area_policy(
+    payload: SetAreaPolicyRequest,
+    current_user: Annotated[UserModel, Depends(require_permission("manage_calendars"))],
+    service: Annotated[CalendarService, Depends(get_calendar_service)],
+    session: Annotated[Session, Depends(get_db_session)],
+) -> AreaPolicyRead:
+    try:
+        service.set_area_policy(
+            actor_id=current_user.id, policy=payload.policy,
+            calendar_id=payload.calendar_id,
+        )
+    except CalendarServiceError as exc:
+        raise _http_exc(exc) from exc
+    session.commit()
+    return AreaPolicyRead(new_calendar_area_policy=payload.policy)
 
 
 @router.post("", response_model=CalendarRead, status_code=status.HTTP_201_CREATED)

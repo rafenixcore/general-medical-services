@@ -57,6 +57,23 @@ class AssignmentService:
         self._mission_ranking_service = mission_ranking_service
         self._ranking_timers: dict[str, threading.Timer] = {}
 
+    def _ensure_calendar_area(self, calendar, service_area_id: str) -> None:
+        if getattr(calendar, "area_policy", "three_areas") != "pista_disponible":
+            return
+        area = self.calendar_repo.session.get(ServiceAreaModel, service_area_id)
+        if area is None or area.code not in {"pista", "disponible"}:
+            raise CalendarServiceError(
+                "area_not_in_calendar", "Esta área no pertenece al calendario."
+            )
+
+    @staticmethod
+    def _ensure_calendar_doctor(doctor) -> None:
+        if getattr(doctor, "scheduling_category", "calendar") != "calendar":
+            raise CalendarServiceError(
+                "doctor_informational",
+                "El médico figura solo para información de Emergencia.",
+            )
+
     # ------------------------------------------------------------------
     # Ranking auto-refresh (debounced)
     # ------------------------------------------------------------------
@@ -559,8 +576,13 @@ class AssignmentService:
                 f"Calendar for version '{version_id}' not found.",
             )
 
+        self._ensure_calendar_area(calendar, service_area_id)
+
         # 2. Load all service-active doctors.
-        doctors = self.doctor_repo.list_service_active()
+        doctors = [
+            doctor for doctor in self.doctor_repo.list_service_active()
+            if getattr(doctor, "scheduling_category", "calendar") == "calendar"
+        ]
 
         # 3. Load allowed areas per doctor.
         allowed_areas: dict[str, list[str]] = {}
@@ -714,6 +736,8 @@ class AssignmentService:
         eligible_ids = {item["doctor"].id for item in result}
         unavailable: list[dict] = []
         for doctor in self.doctor_repo.list_all(status="all"):
+            if getattr(doctor, "scheduling_category", "calendar") != "calendar":
+                continue
             if doctor.id in eligible_ids:
                 continue
             # En modo estricto, un médico con día marcado que no cubre esta
@@ -763,6 +787,21 @@ class AssignmentService:
         Warnings (confirmables): no_availability, already_assigned_today, monthly_max_exceeded.
         """
         items: list[dict] = []
+
+        if getattr(doctor, "scheduling_category", "calendar") != "calendar":
+            items.append({
+                "code": "doctor_informational",
+                "description": "El médico figura solo para información de Emergencia.",
+                "is_hard": True,
+            })
+        if getattr(calendar, "area_policy", "three_areas") == "pista_disponible":
+            area = self.calendar_repo.session.get(ServiceAreaModel, service_area_id)
+            if area is None or area.code not in {"pista", "disponible"}:
+                items.append({
+                    "code": "area_not_in_calendar",
+                    "description": "Esta área no pertenece al calendario.",
+                    "is_hard": True,
+                })
 
         if not doctor.active or not doctor.service_active:
             items.append({
@@ -1006,6 +1045,12 @@ class AssignmentService:
                 f"Doctor '{doctor_id}' not found.",
             )
 
+        calendar = self.calendar_repo.get_calendar_by_id(version.calendar_id)
+        if calendar is None:
+            raise CalendarServiceError("calendar_not_found", "Calendario no encontrado.")
+        self._ensure_calendar_area(calendar, service_area_id)
+        self._ensure_calendar_doctor(doctor)
+
         # 4. Eligibility checks.
         if force_warnings is not None:
             soft_warnings_raw = self._run_eligibility_with_force(
@@ -1215,6 +1260,12 @@ class AssignmentService:
                 "doctor_not_found",
                 f"Doctor '{new_doctor_id}' not found.",
             )
+
+        calendar = self.calendar_repo.get_calendar_by_id(version.calendar_id) if version else None
+        if calendar is None:
+            raise CalendarServiceError("calendar_not_found", "Calendario no encontrado.")
+        self._ensure_calendar_area(calendar, assignment.service_area_id)
+        self._ensure_calendar_doctor(doctor)
 
         # Eligibility checks for the new doctor against the existing slot.
         if force_warnings is not None:
