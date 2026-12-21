@@ -396,6 +396,7 @@ def get_calendar_grid(
     _user: Annotated[UserModel, Depends(require_ready_user)],
     service: Annotated[CalendarService, Depends(get_calendar_service)],
     session: Annotated[Session, Depends(get_db_session)],
+    version_id: str | None = None,
 ) -> CalendarGridResponse:
     try:
         calendar = service.get_calendar(calendar_id)
@@ -404,7 +405,9 @@ def get_calendar_grid(
 
     repo = CalendarRepository(session)
 
-    version = repo.get_latest_version(calendar_id)
+    version = repo.get_version_by_id(version_id) if version_id else repo.get_latest_version(calendar_id)
+    if version is not None and version.calendar_id != calendar_id:
+        version = None
     if version is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -466,11 +469,25 @@ def get_calendar_grid(
         ))
 
     return CalendarGridResponse(
-        calendar=CalendarRead.model_validate(calendar),
+        calendar=CalendarRead.model_validate(calendar).model_copy(update={"area_policy": version.area_policy}),
         version=CalendarVersionRead.model_validate(version),
         slots=slots,
         gaps=[UnresolvedGapRead.model_validate(g).model_dump() for g in gaps],
     )
+
+
+@router.get("/{calendar_id}/versions", response_model=list[CalendarVersionRead])
+def list_calendar_versions(
+    calendar_id: str,
+    _user: Annotated[UserModel, Depends(require_ready_user)],
+    service: Annotated[CalendarService, Depends(get_calendar_service)],
+    session: Annotated[Session, Depends(get_db_session)],
+) -> list[CalendarVersionRead]:
+    try:
+        service.get_calendar(calendar_id)
+    except CalendarServiceError as exc:
+        raise _http_exc(exc) from exc
+    return [CalendarVersionRead.model_validate(v) for v in CalendarRepository(session).list_versions(calendar_id)]
 
 
 @router.get("/{calendar_id}/equilibrio", response_model=EquilibrioResponse)
@@ -874,10 +891,14 @@ def list_weeks(
     calendar_id: str,
     _user: Annotated[UserModel, Depends(require_ready_user)],
     session: Annotated[Session, Depends(get_db_session)],
+    version_id: str | None = None,
 ) -> list[WeekRead]:
     """List all weeks for a calendar with status and assignment count."""
     repo = CalendarRepository(session)
-    weeks = repo.list_weeks(calendar_id)
+    version = repo.get_version_by_id(version_id) if version_id else repo.get_latest_version(calendar_id)
+    if version is None or version.calendar_id != calendar_id:
+        raise HTTPException(status_code=404, detail="Versión del calendario no encontrada.")
+    weeks = repo.list_weeks_by_version(version.id)
     result: list[WeekRead] = []
     all_assignments = repo.list_assignments(weeks[0].calendar_version_id) if weeks else []
     for w in weeks:

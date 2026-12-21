@@ -1030,7 +1030,7 @@ class AssignmentService:
             )
 
         # 2. Guard against approved versions.
-        if version.status == "approved":
+        if version.status != "draft":
             raise CalendarServiceError(
                 "version_is_approved",
                 "Cannot modify an approved calendar version.",
@@ -1166,7 +1166,7 @@ class AssignmentService:
             )
 
         version = self.calendar_repo.get_version_by_id(assignment.calendar_version_id)
-        if version is not None and version.status == "approved":
+        if version is not None and version.status != "draft":
             raise CalendarServiceError(
                 "version_is_approved",
                 "Cannot modify an approved calendar version.",
@@ -1243,7 +1243,7 @@ class AssignmentService:
 
         # Guard against approved versions.
         version = self.calendar_repo.get_version_by_id(assignment.calendar_version_id)
-        if version is not None and version.status == "approved":
+        if version is not None and version.status != "draft":
             raise CalendarServiceError(
                 "version_is_approved",
                 "Cannot modify an approved calendar version.",

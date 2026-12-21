@@ -281,6 +281,7 @@ class CalendarRepository:
             .where(
                 CalendarVersionModel.calendar_id.in_(active_calendar_ids),
                 CalendarVersionModel.deleted_at.is_(None),
+                CalendarVersionModel.status != "archived",
             )
         )
 
@@ -370,6 +371,7 @@ class CalendarRepository:
             .where(
                 CalendarVersionModel.calendar_id.in_(active_calendar_ids),
                 CalendarVersionModel.deleted_at.is_(None),
+                CalendarVersionModel.status != "archived",
             )
         )
 
@@ -471,12 +473,8 @@ class CalendarRepository:
         return week
 
     def list_weeks(self, calendar_id: str) -> list[CalendarWeekModel]:
-        stmt = (
-            select(CalendarWeekModel)
-            .where(CalendarWeekModel.calendar_id == calendar_id)
-            .order_by(CalendarWeekModel.week_number)
-        )
-        return list(self.session.scalars(stmt))
+        version = self.get_latest_version(calendar_id)
+        return self.list_weeks_by_version(version.id) if version is not None else []
 
     def get_week_by_id(self, week_id: str) -> CalendarWeekModel | None:
         stmt = select(CalendarWeekModel).where(CalendarWeekModel.id == week_id)
@@ -510,6 +508,7 @@ class CalendarRepository:
             .where(CalendarAssignmentModel.service_date >= start_date)
             .where(CalendarAssignmentModel.service_date <= end_date)
             .where(CalendarVersionModel.deleted_at.is_(None))
+            .where(CalendarVersionModel.status != "archived")
         )
         return list(self.session.scalars(stmt))
 
@@ -528,12 +527,8 @@ class CalendarRepository:
         return self.session.get(CalendarWeekModel, week_id)
 
     def list_weeks(self, calendar_id: str) -> list[CalendarWeekModel]:
-        stmt = (
-            select(CalendarWeekModel)
-            .where(CalendarWeekModel.calendar_id == calendar_id)
-            .order_by(CalendarWeekModel.week_number)
-        )
-        return list(self.session.scalars(stmt))
+        version = self.get_latest_version(calendar_id)
+        return self.list_weeks_by_version(version.id) if version is not None else []
 
     def list_weeks_by_version(self, version_id: str) -> list[CalendarWeekModel]:
         stmt = (

@@ -36,9 +36,10 @@ def get_calendar_excel(
     calendar_id: str,
     _current_user: Annotated[UserModel, Depends(require_permission("export_reports"))],
     service: Annotated[ReportService, Depends(get_report_service)],
+    version_id: str | None = None,
 ) -> StreamingResponse:
     try:
-        data = service.generate_calendar_excel(calendar_id)
+        data = service.generate_calendar_excel(calendar_id, version_id=version_id)
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
@@ -195,6 +196,8 @@ def export_weekly_list_pdf(
     week = service.calendar_repo.get_week_by_id(week_id)
     if week is None:
         raise HTTPException(status_code=404, detail=f"Semana {week_id} no encontrada.")
+    if week.calendar_id != calendar_id:
+        raise HTTPException(status_code=404, detail="Semana ajena al calendario.")
     # Get the calendar's actual month (week.start_date may be in adjacent month)
     cal = service.calendar_repo.get_calendar_by_id(calendar_id)
     if cal is None:
@@ -203,6 +206,7 @@ def export_weekly_list_pdf(
         pdf_bytes = service.build_weekly_schedule(
             year=cal.year,
             month=cal.month,
+            calendar_version_id=week.calendar_version_id,
             week_id=week_id,
             signer_name=current_user.name,
         )
@@ -223,10 +227,11 @@ def export_full_calendar_pdf(
     calendar_id: str,
     _current_user: Annotated[UserModel, Depends(require_permission("export_reports"))],
     service: Annotated[ReportService, Depends(get_report_service)],
+    version_id: str | None = None,
 ) -> StreamingResponse:
     """Export the full calendar as a single-page PDF grid."""
     try:
-        grid_data = service.build_full_calendar_by_id(calendar_id)
+        grid_data = service.build_full_calendar_by_id(calendar_id, version_id=version_id)
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 

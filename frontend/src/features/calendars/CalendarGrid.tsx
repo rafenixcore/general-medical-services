@@ -156,10 +156,17 @@ export function CalendarGrid() {
   // Días y áreas sin médico que impidieron la última aprobación.
   const [coverageGaps, setCoverageGaps] = useState<CoverageGap[] | null>(null);
   const [highlightTerm, setHighlightTerm] = useState("");
+  const [selectedVersionId, setSelectedVersionId] = useState<string | undefined>();
+
+  const { data: calendarVersions = [] } = useQuery({
+    queryKey: ["calendar-versions", calendarId],
+    queryFn: () => calendarsApi.listVersions(calendarId!),
+    enabled: !!calendarId,
+  });
 
   const { data, isLoading, error } = useQuery({
-    queryKey: ["calendar-grid", calendarId],
-    queryFn: () => calendarsApi.getGrid(calendarId!),
+    queryKey: ["calendar-grid", calendarId, selectedVersionId],
+    queryFn: () => calendarsApi.getGrid(calendarId!, selectedVersionId),
     enabled: !!calendarId,
   });
 
@@ -250,8 +257,8 @@ export function CalendarGrid() {
 
 
   const { data: calendarWeeks = [] } = useQuery({
-    queryKey: ["calendar-weeks", calendarId],
-    queryFn: () => calendarsApi.listWeeks(calendarId!),
+    queryKey: ["calendar-weeks", calendarId, selectedVersionId],
+    queryFn: () => calendarsApi.listWeeks(calendarId!, selectedVersionId),
     enabled: !!calendarId,
   });
 
@@ -339,7 +346,9 @@ export function CalendarGrid() {
   });
 
   const exportFullCalendarPdfMutation = useMutation({
-    mutationFn: () => calendarsApi.exportFullCalendarPDF(calendarId!),
+    mutationFn: () => selectedVersionId
+      ? calendarsApi.exportFullCalendarPDF(calendarId!, selectedVersionId)
+      : calendarsApi.exportFullCalendarPDF(calendarId!),
     onSuccess: (blob) => {
       window.open(URL.createObjectURL(blob), "_blank");
       addToast("success", "PDF del calendario exportado.");
@@ -353,9 +362,10 @@ export function CalendarGrid() {
   if (error || !data) return <p className="error-text">Error al cargar el calendario.</p>;
 
   const { calendar, version, slots } = data;
+  const isArchived = version.status === "archived";
   const isDraft = version.status === "draft";
   const hasApprovedWeeks = calendarWeeks.some((week) => week.status === "approved");
-  const calendarStatusLabel = calendar.status === "approved"
+  const calendarStatusLabel = isArchived ? "Histórica · solo lectura" : calendar.status === "approved"
     ? "Aprobado"
     : calendar.status === "partial"
       ? "Parcial"
@@ -390,14 +400,25 @@ export function CalendarGrid() {
         }}>
           {calendarStatusLabel}
         </span>
-        <button
+        {calendarVersions.length > 1 && (
+          <label style={{ fontSize: 12, display: "flex", alignItems: "center", gap: 6 }}>
+            Versión
+            <select aria-label="Versión del calendario" value={selectedVersionId ?? ""} onChange={(event) => setSelectedVersionId(event.target.value || undefined)}>
+              <option value="">Actual</option>
+              {calendarVersions.filter(v => v.status === "archived").map(v => (
+                <option key={v.id} value={v.id}>Versión {v.version_number} · histórica</option>
+              ))}
+            </select>
+          </label>
+        )}
+        {!isArchived && <button
           className="btn-ghost btn-danger"
           onClick={() => setShowDeleteDialog(true)}
           disabled={deleteCalendarMutation.isPending}
           title="Eliminar calendario"
         >
           <Trash2 size={15} />
-        </button>
+        </button>}
       </div>
 
       {/* Banner de error de asignación (bug de error silencioso corregido) */}
@@ -742,7 +763,7 @@ export function CalendarGrid() {
                         <CheckCircle2 size={13} /> Aprobar
                       </button>
                     )}
-                    {w.status === "approved" && (
+                    {w.status === "approved" && !isArchived && (
                       <button
                         className="btn-ghost"
                         style={{ fontSize: 12, padding: "2px 10px" }}
@@ -752,7 +773,7 @@ export function CalendarGrid() {
                         Desbloquear
                       </button>
                     )}
-                    {w.status === "approved" && (
+                    {(w.status === "approved" || (isArchived && w.assignment_count > 0)) && (
                       <button
                         className="btn-ghost"
                         style={{ fontSize: 12, padding: "2px 10px" }}

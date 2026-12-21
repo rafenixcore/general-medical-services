@@ -40,7 +40,8 @@ export interface CalendarVersionRead {
   id: string;
   calendar_id: string;
   version_number: number;
-  status: "draft" | "approved";
+  status: "draft" | "approved" | "archived";
+  area_policy: CalendarRead["area_policy"];
   created_by: string | null;
   reason: string | null;
   created_at: string;
@@ -183,8 +184,11 @@ export const calendarsApi = {
       body: JSON.stringify({ year, month, generation_mode: generationMode }),
     }),
 
-  getGrid: (calendarId: string) =>
-    apiFetch<CalendarGridResponse>(`/calendars/${calendarId}/grid`),
+  getGrid: (calendarId: string, versionId?: string) =>
+    apiFetch<CalendarGridResponse>(`/calendars/${calendarId}/grid${versionId ? `?version_id=${encodeURIComponent(versionId)}` : ""}`),
+
+  listVersions: (calendarId: string) =>
+    apiFetch<CalendarVersionRead[]>(`/calendars/${calendarId}/versions`),
 
   getEquilibrio: (calendarId: string) =>
     apiFetch<EquilibrioResponse>(`/calendars/${calendarId}/equilibrio`),
@@ -253,8 +257,8 @@ export const calendarsApi = {
       body: JSON.stringify(payload),
     }),
 
-  listWeeks: (calendarId: string) =>
-    apiFetch<WeekRead[]>(`/calendars/${calendarId}/weeks`),
+  listWeeks: (calendarId: string, versionId?: string) =>
+    apiFetch<WeekRead[]>(`/calendars/${calendarId}/weeks${versionId ? `?version_id=${encodeURIComponent(versionId)}` : ""}`),
 
   approveWeek: (calendarId: string, weekId: string) =>
     apiFetch<WeekRead>(`/calendars/${calendarId}/weeks/${weekId}/approve`, {
@@ -285,9 +289,9 @@ export const calendarsApi = {
       "blob",
     ),
 
-  exportFullCalendarPDF: (calendarId: string) =>
+  exportFullCalendarPDF: (calendarId: string, versionId?: string) =>
     apiFetch<Blob>(
-      `/reports/calendar/${calendarId}/full-pdf`,
+      `/reports/calendar/${calendarId}/full-pdf${versionId ? `?version_id=${encodeURIComponent(versionId)}` : ""}`,
       {},
       "blob",
     ),

@@ -122,6 +122,7 @@ class CalendarService:
             calendar_id=calendar.id,
             version_number=1,
             status="draft",
+            area_policy=calendar.area_policy,
             created_by=actor_id,
             reason=notes,
             created_at=now,
@@ -187,9 +188,9 @@ class CalendarService:
             versions = self.repo.list_versions(calendar_id)
             if (
                 calendar.status != "draft"
-                or any(version.status != "draft" for version in versions)
-                or any(self.repo.list_assignments(version.id) for version in versions)
-                or any(self.repo.list_gaps(version.id) for version in versions)
+                or any(version.status != "draft" for version in versions if version.status != "archived")
+                or any(self.repo.list_assignments(version.id) for version in versions if version.status != "archived")
+                or any(self.repo.list_gaps(version.id) for version in versions if version.status != "archived")
             ):
                 raise CalendarServiceError(
                     "calendar_policy_locked",
@@ -217,6 +218,7 @@ class CalendarService:
             calendar.area_policy_changed_by = actor_id
             calendar.area_policy_changed_at = now
             calendar.updated_at = now
+            self.repo.get_latest_version(calendar.id).area_policy = policy
         self.repo.session.flush()
         if self.audit is not None:
             self.audit.log_new_calendar_area_policy_changed(
@@ -227,6 +229,44 @@ class CalendarService:
                     actor_id=actor_id, calendar_id=calendar.id,
                     before=previous_calendar_policy, after=policy,
                 )
+
+    def transition_january_to_two_areas(
+        self, *, actor_id: str, calendar_id: str
+    ) -> CalendarVersionModel:
+        """Preserve January's draft as history and open an empty operational version."""
+        calendar = self.get_calendar(calendar_id)
+        versions = self.repo.list_versions(calendar_id)
+        if (
+            (calendar.year, calendar.month) != TWO_AREA_FIRST_PERIOD
+            or calendar.status != "draft"
+            or calendar.area_policy != "three_areas"
+            or len(versions) != 1
+            or versions[0].status != "draft"
+            or any(week.status != "draft" for week in self.repo.list_weeks_by_version(versions[0].id))
+        ):
+            raise CalendarServiceError(
+                "calendar_transition_locked",
+                "La transición requiere el borrador original de enero de 2027 sin semanas aprobadas.",
+            )
+
+        archived = versions[0]
+        archived.status = "archived"
+        archived.area_policy = "three_areas"
+        now = datetime.now(UTC)
+        active = self.repo.add_version(CalendarVersionModel(
+            id=str(uuid4()), calendar_id=calendar.id, version_number=2,
+            status="draft", area_policy="pista_disponible", created_by=actor_id,
+            reason="Versión operativa de Pista y Disponible; versión 1 conservada para consulta.",
+            created_at=now,
+        ))
+        for week in self.repo.list_weeks_by_version(archived.id):
+            self.repo.add_week(CalendarWeekModel(
+                id=str(uuid4()), calendar_id=calendar.id, calendar_version_id=active.id,
+                week_number=week.week_number, label=week.label,
+                start_date=week.start_date, end_date=week.end_date,
+            ))
+        self.set_area_policy(actor_id=actor_id, policy="pista_disponible", calendar_id=calendar.id)
+        return active
 
     def get_calendar(self, calendar_id: str) -> CalendarModel:
         calendar = self.repo.get_calendar_by_id(calendar_id)
@@ -314,6 +354,8 @@ class CalendarService:
                 f"Versión {version_number} no encontrada para el calendario {calendar_id}.",
             )
 
+        if version.status == "archived":
+            raise CalendarServiceError("version_is_approved", "La versión histórica es de solo lectura.")
         if version.status == "approved":
             raise CalendarServiceError(
                 "calendar_already_approved",
@@ -504,6 +546,7 @@ class CalendarService:
             calendar_id=calendar_id,
             version_number=next_version_number,
             status="draft",
+            area_policy=calendar.area_policy,
             created_by=actor_id,
             reason=reason,
             created_at=now,
@@ -543,6 +586,10 @@ class CalendarService:
                 "week_already_approved",
                 f"La semana {week_id} ya está aprobada.",
             )
+
+        version = self.repo.get_version_by_id(week.calendar_version_id)
+        if version is not None and version.status == "archived":
+            raise CalendarServiceError("week_locked", "La semana pertenece a una versión de solo lectura.")
 
         week_assignments = self.repo.list_assignments(week.calendar_version_id)
         assignments_in_week = [
@@ -672,6 +719,10 @@ class CalendarService:
                 "week_not_approved",
                 f"La semana {week_id} no está aprobada, no se puede desbloquear.",
             )
+
+        version = self.repo.get_version_by_id(week.calendar_version_id)
+        if version is not None and version.status == "archived":
+            raise CalendarServiceError("week_locked", "La semana pertenece a una versión de solo lectura.")
 
         # Compute hash of current assignments before reverting
         assignments = self.repo.list_assignments(week.calendar_version_id)

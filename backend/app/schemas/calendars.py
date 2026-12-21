@@ -46,6 +46,7 @@ class CalendarVersionRead(BaseModel):
     calendar_id: str
     version_number: int
     status: str
+    area_policy: Literal["three_areas", "pista_disponible"]
     created_by: str | None
     reason: str | None
     created_at: datetime

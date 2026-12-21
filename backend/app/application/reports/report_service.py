@@ -77,7 +77,7 @@ class ReportService:
     # Excel: calendar assignments
     # ------------------------------------------------------------------
 
-    def generate_calendar_excel(self, calendar_id: str) -> bytes:
+    def generate_calendar_excel(self, calendar_id: str, version_id: str | None = None) -> bytes:
         """Return an xlsx workbook for a specific calendar as raw bytes."""
         import openpyxl  # lazy import
 
@@ -85,12 +85,12 @@ class ReportService:
         if calendar is None:
             raise ValueError("Calendario no encontrado")
 
-        version = self.calendar_repo.get_latest_version(calendar.id)
-        if version is None:
+        version = self.calendar_repo.get_version_by_id(version_id) if version_id else self.calendar_repo.get_latest_version(calendar.id)
+        if version is None or version.calendar_id != calendar.id:
             raise ValueError("Calendario no encontrado")
 
         assignments = self.calendar_repo.list_assignments(version.id)
-        if getattr(calendar, "area_policy", None) == "pista_disponible":
+        if version.area_policy == "pista_disponible":
             allowed_ids = {
                 area.id for area in self.calendar_repo.list_service_areas()
                 if area.code in ("pista", "disponible")
@@ -703,12 +703,12 @@ class ReportService:
             version = self.calendar_repo.get_version_by_id(calendar_version_id)
         else:
             version = self.calendar_repo.get_latest_version(calendar.id)
-        if version is None:
+        if version is None or version.calendar_id != calendar.id:
             raise ValueError("Versión del calendario no encontrada")
 
         assignments = self.calendar_repo.list_assignments(version.id)
 
-        if getattr(calendar, "area_policy", None) == "pista_disponible":
+        if version.area_policy == "pista_disponible":
             allowed_ids = {a.id for a in self.calendar_repo.list_service_areas() if a.code in ("pista", "disponible")}
             assignments = [a for a in assignments if a.service_area_id in allowed_ids]
 
@@ -809,7 +809,7 @@ class ReportService:
     # Full calendar grid data
     # ------------------------------------------------------------------
 
-    def build_full_calendar(self, *, year: int, month: int) -> dict:
+    def build_full_calendar(self, *, year: int, month: int, version_id: str | None = None) -> dict:
         """Build full calendar grid data for single-page PDF export."""
         from calendar import monthrange
 
@@ -817,8 +817,8 @@ class ReportService:
         if calendar is None:
             raise ValueError(f"No calendar found for {year}-{month}")
 
-        version = self.calendar_repo.get_latest_version(calendar.id)
-        if version is None:
+        version = self.calendar_repo.get_version_by_id(version_id) if version_id else self.calendar_repo.get_latest_version(calendar.id)
+        if version is None or version.calendar_id != calendar.id:
             raise ValueError(f"No version found for calendar {calendar.id}")
 
         assignments = self.calendar_repo.list_assignments(version.id)
@@ -837,7 +837,7 @@ class ReportService:
             }
 
         area_list = self.calendar_repo.list_service_areas()
-        if getattr(calendar, "area_policy", None) == "pista_disponible":
+        if version.area_policy == "pista_disponible":
             area_list = [a for a in area_list if a.code in ("pista", "disponible")]
         areas = sorted(area_list, key=lambda a: ["emergencia", "pista", "disponible"].index(a.code))
         area_ids = {area.id for area in areas}
@@ -947,9 +947,9 @@ class ReportService:
             },
         }
 
-    def build_full_calendar_by_id(self, calendar_id: str) -> dict:
+    def build_full_calendar_by_id(self, calendar_id: str, version_id: str | None = None) -> dict:
         """Build full calendar grid data from a calendar ID."""
         cal = self.calendar_repo.get_calendar_by_id(calendar_id)
         if cal is None:
             raise ValueError(f"Calendar {calendar_id} not found")
-        return self.build_full_calendar(year=cal.year, month=cal.month)
+        return self.build_full_calendar(year=cal.year, month=cal.month, version_id=version_id)

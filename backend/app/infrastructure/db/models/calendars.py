@@ -41,6 +41,9 @@ class CalendarVersionModel(Base):
     )
     version_number: Mapped[int] = mapped_column(Integer, nullable=False)
     status: Mapped[str] = mapped_column(String(30), nullable=False)
+    area_policy: Mapped[str] = mapped_column(
+        String(30), nullable=False, default="three_areas", server_default=text("'three_areas'"),
+    )
     created_by: Mapped[str | None] = mapped_column(String(36), nullable=True)
     reason: Mapped[str | None] = mapped_column(String(500), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

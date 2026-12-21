@@ -96,7 +96,7 @@ class GenerationService:
         if version is None:
             raise CalendarServiceError("version_not_found", f"No version found for calendar {calendar_id}.")
 
-        if version.status == "approved":
+        if version.status != "draft":
             raise CalendarServiceError(
                 "version_is_approved",
                 "Cannot generate into an approved version. Create a new version first.",
@@ -313,7 +313,7 @@ class GenerationService:
         if version is None:
             raise CalendarServiceError("version_not_found", f"No version found for calendar {calendar_id}.")
 
-        if version.status == "approved":
+        if version.status != "draft":
             raise CalendarServiceError(
                 "version_is_approved",
                 "Cannot fill gaps in an approved version.",

@@ -90,6 +90,7 @@ def _make_calendar(**kw):
 def _make_version(**kw):
     fields = dict(
         id=str(uuid4()), calendar_id=str(uuid4()), version_number=1, status="draft",
+        area_policy="three_areas",
         created_at=datetime.now(UTC),
     )
     fields.update(kw)
