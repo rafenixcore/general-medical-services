@@ -2,15 +2,15 @@
 
 > Plan por tareas con casillas (`- [ ]`) y registro de avance. La implementación local
 > comenzó tras el «listo» del usuario. El usuario autorizó crear y verificar una copia
-> de Neon. Después autorizó la migración, clasificación y despliegue del código en
-> producción. La activación del modo de dos áreas sigue pendiente.
+> de Neon. Después autorizó la migración, clasificación, despliegue y activación del modo
+> de dos áreas desde enero de 2027, conservando los turnos anteriores como historial.
 
 **Spec:** [2026-12-21-calendario-sin-emergencia.md](2026-12-21-calendario-sin-emergencia.md)
 
 **Goal:** conservar a los nueve médicos de Emergencia como padrón informativo y operar
 calendarios nuevos únicamente con Pista y Disponible, sin habilitaciones automáticas.
 
-**Architecture:** política de áreas en el servidor, guardada por calendario; clasificación
+**Architecture:** política de áreas en el servidor, guardada por versión de calendario; clasificación
 explícita del padrón; frontend y reportes derivados de la política del calendario.
 
 **Tech Stack:** Python, FastAPI, SQLAlchemy, Alembic, PostgreSQL, React, TypeScript, pytest,
@@ -19,7 +19,8 @@ vitest.
 **Estado:** fases 1 y 2 implementadas; tarea 3.1 verificada localmente. Copia de Neon
 creada y restaurada en rama de verificación. Migración de esquema `20261221_0046`
 aplicada a `main` y los nueve médicos clasificados como padrón informativo con auditoría.
-El usuario decidió conservar todos los turnos existentes. Activación pendiente;
+El código se desplegó en Railway y Vercel mediante `d5bd7d8`. El usuario decidió
+conservar todos los turnos existentes. Activación pendiente;
 enero aún contiene ocho turnos de Emergencia. Pista y Disponible siguen sin asignación
 automática.
 
@@ -171,13 +172,13 @@ Neon; el calendario real de enero sigue sin cambiar.
 - [x] El usuario decidió conservar todos los turnos existentes y clasificar a los nueve.
       Permanecen tres asignaciones de ellos en los días 1–3 de enero dentro del calendario
       de diciembre, y ocho turnos de Emergencia en el borrador de enero.
-- [ ] Antes de activar dos áreas en enero, resolver qué hacer con sus ocho turnos de
-      Emergencia; la transición no los borra ni convierte automáticamente.
+- [x] Conservar los ocho turnos de Emergencia y los otros catorce de enero en la
+      versión 1 archivada, sin borrarlos ni convertirlos.
 - [x] El usuario autorizó desplegar el código y reiteró enero de 2027 como inicio.
-- [ ] Activar el modo de dos áreas después de resolver los turnos existentes de enero.
+- [x] Activar dos áreas en la versión 2 vacía de enero y como valor de los calendarios
+      nuevos a partir de ese período.
 
-**Turnos de Emergencia del borrador de enero pendientes de decisión (consulta a Neon
-del 2026-12-21):**
+**Turnos de Emergencia conservados en la versión histórica de enero:**
 
 | Fecha | Médico registrado |
 |---|---|
@@ -192,9 +193,11 @@ del 2026-12-21):**
 
 ### Task 3.3 — Verificación posterior · Luna; Sol si hay incidencia de datos
 
-- [ ] Confirmar con lecturas que el modo activo y el padrón son los aprobados.
-- [ ] Exportar un calendario nuevo y uno histórico para verificar la separación.
-- [ ] Registrar fecha, resultado y cualquier incidencia en este archivo.
+- [x] Confirmar con lecturas que el modo activo y el padrón son los aprobados.
+- [x] Probar localmente la generación de datos para el PDF mensual actual e histórico,
+      y la selección de versiones en la rejilla. La exportación autenticada en producción
+      queda para la comprobación visual del encargado.
+- [x] Registrar fecha, resultado y límites en este archivo.
 
 ---
 
@@ -229,3 +232,5 @@ del 2026-12-21):**
 | 2026-12-21 | 3.2 | Antes de la transición se releyó Neon: el borrador de enero de 2027 ya tenía 22 asignaciones, ocho de Emergencia; el calendario de diciembre contenía tres asignaciones de los nueve en 2027-01-01 (Kaninsa, Disponible), 2027-01-02 (Erika, Pista) y 2027-01-03 (Paola, Emergencia). Se pidió decisión al usuario; ninguna asignación fue borrada, convertida ni reasignada. |
 | 2026-12-21 | 0.3/3.2 | Se creó una copia adicional del estado previo a la migración, rama Neon `respaldo-pre-migracion-2026-12-21-1728` (`br-still-lake-aehytaqw`), hija de `main`, sin compute ni vencimiento. La migración SQL equivalente al archivo Alembic `20261221_0046` se probó en rama temporal: 76 médicos con categoría `calendar`, 4 calendarios con `three_areas`, 301 asignaciones, dos restricciones CHECK y revisión `20261221_0046`. Se aplicó a `main` y se eliminó la rama temporal. Lectura posterior en `main`: revisión `20261221_0046`, 301 asignaciones, cero médicos clasificados y cero calendarios de dos áreas. Sin activación ni despliegue. |
 | 2026-12-21 | 3.2 | El usuario eligió conservar los turnos existentes y clasificar a los nueve registros conciliados. Se cambió únicamente `doctors.scheduling_category` de esos nueve a `emergency_informational`, con `scheduling_category_changed_by='codex'`, fecha de cambio y nueve eventos `doctor_updated` de auditoría que registran la autorización y la conservación de asignaciones. Verificación en Neon `main`: nueve informativos, 67 de calendario, 149 reglas de áreas y 301 asignaciones. Siguen las tres asignaciones de los nueve en 1–3 de enero (calendario de diciembre), los ocho turnos de Emergencia del borrador de enero y cero calendarios en modo de dos áreas. Sin cambios en `doctor_allowed_areas`, activación ni despliegue. |
+| 2026-12-21 | 3.2–3.3 | El usuario autorizó archivar el borrador de enero y abrir una versión operativa vacía. Respaldo Neon `br-summer-glitter-ae3gopqx` creado antes del cambio. Migración `20261221_0047` y transición condicional probadas en `br-empty-paper-aerof5i0` y aplicadas en `main`. Resultado: versión 1 `bc18d077-332f-4921-a038-b618a9a63be9` archivada con 22 turnos (8 de Emergencia) y 4 semanas; versión 2 `cb99f037-6579-44db-8de4-28addc404261` en borrador, 0 turnos y 4 semanas. Interruptor `pista_disponible`, 301 asignaciones totales, 9 médicos informativos y 67 de calendario; los 3 turnos limítrofes de diciembre persisten. Auditoría de transición registrada. Commit `8be1fc3` en `master`, Railway `SUCCESS`, Vercel `READY`, `/api/health/ready` confirmó conexión a Neon. Pasaron 240 pruebas backend relevantes, 32 pruebas de rejilla y build. No se ejecutó exportación autenticada en producción; la separación de datos para PDF mensual y rejilla se probó localmente. |
+| 2026-12-21 | Despliegue | Se preparó una copia aislada de `master` para excluir cambios locales ajenos (permisos y Telegram). 29 pruebas backend, 18 frontend y build de producción pasaron. Commit `d5bd7d8` en `master`; Vercel Preview y Production `READY`, Railway Production `SUCCESS`. La API `/api/health/ready` respondió `{"status":"ok","database":"connected"}` y las rutas nuevas responden 401/405 sin credenciales. Lectura posterior de Neon: revisión `20261221_0046`, nueve médicos informativos y 67 de calendario; diciembre conserva 83 asignaciones y enero 22 (ocho de Emergencia). Ambos calendarios siguen en `three_areas`. No se activó el interruptor ni se editaron turnos o casillas. |

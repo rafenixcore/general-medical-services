@@ -1,7 +1,7 @@
 ---
 spec: calendario-sin-emergencia
-version: 1.3.0
-status: transition-in-progress
+version: 1.6.0
+status: active
 created: 2026-12-21
 updated: 2026-12-21
 ---
@@ -65,9 +65,9 @@ no se modificaron datos. El detalle de conciliación está en el archivo de tare
 | D3 | Para los demás médicos desaparece Emergencia como opción operativa; se ofrecen casillas de Pista y Disponible. |
 | D4 | No se marca Pista ni Disponible automáticamente, incluso si un médico tenía Emergencia marcada. El encargado elige y guarda cada combinación. |
 | D5 | No se crean médicos ausentes ni se resuelven coincidencias dudosas sin decisión del usuario. |
-| D6 | La implementación y cualquier cambio de datos requiere autorización posterior; esta spec solo documenta el plan. |
+| D6 | El usuario autorizó implementar, desplegar y activar enero de 2027 conservando todos los turnos existentes en una versión histórica. |
 | D7 | El usuario confirmó el 2026-12-21 que los nueve registros candidatos consultados en Neon son los médicos de la fotografía. |
-| D8 | El usuario fijó enero de 2027 como el primer período del modo de dos áreas. El borrador existente tiene 22 asignaciones, incluidas ocho de Emergencia; todas se conservan hasta resolver su tratamiento. |
+| D8 | Enero de 2027 es el primer período de dos áreas. Los 22 turnos originales, incluidos ocho de Emergencia, quedan intactos en la versión 1 archivada; la versión 2 operativa inicia vacía. |
 
 ## Diseño propuesto para implementar
 
@@ -166,22 +166,20 @@ demostrada.
   activación, entonces se informa al usuario antes de modificarlo y ningún turno se borra,
   convierte o reasigna de forma automática.
 
-## Decisiones pendientes y puertas de usuario
+## Estado de la transición y trabajo manual pendiente
 
 1. El encargado marca manualmente Pista y/o Disponible para los médicos que correspondan.
-2. Resolver la activación de enero: el borrador de enero de 2027 tiene ocho turnos de
-   Emergencia. El usuario decidió conservar todos los turnos existentes; esos ocho
-   permanecen y no se eliminan ni convierten automáticamente. El calendario de diciembre
-   también conserva tres asignaciones de los nueve médicos en los días 1–3 de enero.
-   El detalle está en el archivo de tareas.
-3. El despliegue del código fue autorizado; la activación del modo de dos áreas sigue pendiente de resolver los turnos existentes de enero.
+2. El encargado asigna manualmente los turnos de Pista y Disponible en la versión 2 de
+   enero. No se trasladaron ni asignaron turnos automáticamente.
+3. La versión 1 es una copia histórica del borrador, **no un calendario aprobado**. Sus
+   22 turnos se consultan y exportan en solo lectura con las tres áreas. El calendario de
+   diciembre conserva tres turnos de los nueve médicos en los días 1–3 de enero.
 
-La conciliación de identidad y el primer período ya están confirmados. La consulta inicial
-encontró el calendario de enero de 2027 vacío, pero una lectura posterior del 2026-12-21
-detectó nuevas asignaciones. El usuario autorizó migrar el esquema y clasificar a los nueve;
-ambas acciones ya se realizaron en Neon `main`. Se conservaron las 301 asignaciones y las
-149 reglas de áreas. Ningún calendario cambió de modo. El código se prepara para despliegue
-con el interruptor apagado, sin mover el inicio acordado de enero de 2027.
+La migración `20261221_0047` guarda la política de áreas por versión. En Neon `main`, enero
+de 2027 tiene la versión 1 archivada con 22 turnos y cuatro semanas, y la versión 2
+operativa en borrador con cero turnos y cuatro semanas. El interruptor para calendarios
+nuevos está en `pista_disponible`. Permanecen 301 asignaciones totales, nueve médicos
+informativos y 67 de calendario. Railway y Vercel publicaron el commit `8be1fc3`.
 
 ## Changelog
 
@@ -192,3 +190,5 @@ con el interruptor apagado, sin mover el inicio acordado de enero de 2027.
 | 1.2.0 | 2026-12-21 | — | Transición autorizada | Se verificó un respaldo restaurable y una copia adicional; se aplicó la migración `20261221_0046` a Neon `main`. La lectura actual detectó turnos futuros que requieren decisión antes de clasificar y activar. |
 | 1.3.0 | 2026-12-21 | — | Decisión sobre turnos | El usuario pidió conservar todos los turnos; se clasificaron los nueve con auditoría. La activación espera resolver los ocho turnos de Emergencia del borrador de enero; el despliegue espera autorización aparte. |
 | 1.4.0 | 2026-12-21 | — | Despliegue autorizado | Se autorizó publicar el código conservando los turnos y enero de 2027 como inicio previsto. El interruptor permanece apagado hasta resolver el borrador de enero. |
+| 1.5.0 | 2026-12-21 | — | Despliegue verificado | Commit `d5bd7d8` publicado en `master`; Vercel `READY`, Railway `SUCCESS`, API y conexión a Neon saludables. Enero conserva 22 asignaciones y ocho de Emergencia; el modo de dos áreas continúa pendiente. |
+| 1.6.0 | 2026-12-21 | — | Transición de enero autorizada | La versión 1 quedó archivada con sus 22 turnos; se abrió la versión 2 vacía para Pista y Disponible y se activó el interruptor para nuevos calendarios. |
