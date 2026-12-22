@@ -6,8 +6,9 @@ import pytest
 from backend.app.application.action_alerts.service import ActionAlertService
 from backend.app.application.doctors.service import DoctorService
 from backend.app.application.catalogs.service import CatalogService
-from backend.app.infrastructure.db.models.catalogs import DeactivationReasonModel, ServiceAreaModel
-from backend.app.infrastructure.db.models.doctors import DoctorModel
+from backend.app.infrastructure.db.models.availability import DoctorAvailabilityModel
+from backend.app.infrastructure.db.models.catalogs import DeactivationReasonModel, DepartmentModel, ServiceAreaModel
+from backend.app.infrastructure.db.models.doctors import DoctorAllowedAreaModel, DoctorModel
 from backend.app.infrastructure.db.models.missions import (
     MissionAssignmentModel,
     MissionParticipantModel,
@@ -48,6 +49,55 @@ def test_classifying_informational_doctor_preserves_area_choices(db_session) -> 
     assert doctor.scheduling_category_changed_at is not None
     assert DoctorRepository(db_session).get_allowed_areas(doctor.id) == ["emergency-area"]
     assert DoctorRead.model_validate(doctor).scheduling_category == "emergency_informational"
+
+
+def test_emergency_roster_members_leave_operational_groupings_and_return_by_saved_areas(db_session) -> None:
+    now = datetime.now(UTC)
+    area = ServiceAreaModel(
+        id="area-pista", code="pista", display_name="Pista", active=True,
+        required_for_daily_coverage=True, load_weight=2, created_at=now, updated_at=now,
+    )
+    department = DepartmentModel(
+        id="department-1", name="Consulta", normalized_name="consulta",
+        active=True, created_at=now, updated_at=now,
+    )
+    doctor = DoctorModel(
+        id="doctor-1", name="Doctor de prueba", normalized_name="doctor de prueba",
+        sex="male", whatsapp_phone="+18095551234", department_id=department.id,
+        created_at=now, updated_at=now,
+    )
+    db_session.add_all([area, department])
+    db_session.flush()
+    db_session.add(doctor)
+    db_session.flush()
+    db_session.add_all([
+        DoctorAllowedAreaModel(doctor_id=doctor.id, service_area_id=area.id),
+        DoctorAvailabilityModel(
+            id="availability-1", doctor_id=doctor.id,
+            availability_type="weekly_fixed", days_of_week=[0],
+            created_at=now, updated_at=now,
+        ),
+    ])
+    db_session.flush()
+    service = DoctorService(
+        DoctorRepository(db_session), catalog_repo=CatalogRepository(db_session),
+    )
+
+    def visible_in_operational_groupings() -> tuple[bool, bool, bool]:
+        by_day = service.list_by_day()["0"]["doctors"]
+        by_area = service.list_by_area()["areas"][area.id]["doctors"]
+        by_department = service.list_by_department()["departments"][department.id]["doctors"]
+        return tuple(any(item["id"] == doctor.id for item in group)
+                     for group in (by_day, by_area, by_department))
+
+    assert visible_in_operational_groupings() == (True, True, True)
+    service.set_scheduling_category(
+        actor_id="manager", doctor_id=doctor.id, category="emergency_informational",
+    )
+    assert visible_in_operational_groupings() == (False, False, False)
+    service.set_scheduling_category(actor_id="manager", doctor_id=doctor.id, category="calendar")
+    assert visible_in_operational_groupings() == (True, True, True)
+    assert DoctorRepository(db_session).get_allowed_areas(doctor.id) == [area.id]
 
 
 def _make_alerting_service(db_session) -> DoctorService:

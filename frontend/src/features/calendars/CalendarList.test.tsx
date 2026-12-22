@@ -4,6 +4,9 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { CalendarList } from "./CalendarList";
 import { calendarsApi } from "../../api/calendars";
 
+const auth = vi.hoisted(() => ({ currentUser: { is_superadmin: true } }));
+vi.mock("../../context/AuthContext", () => ({ useAuth: () => auth }));
+
 vi.mock("../../api/calendars", () => ({
   calendarsApi: {
     list: vi.fn().mockResolvedValue([]),
@@ -35,6 +38,15 @@ function renderList() {
 }
 
 describe("CalendarList", () => {
+  it("reserva la política de áreas para superadmin y no la consulta para otros roles", async () => {
+    auth.currentUser.is_superadmin = false;
+    renderList();
+    await screen.findByText("No hay calendarios registrados.");
+    expect(screen.queryByRole("heading", { name: "Áreas para calendarios nuevos" })).not.toBeInTheDocument();
+    expect(calendarsApi.getAreaPolicy).not.toHaveBeenCalled();
+    auth.currentUser.is_superadmin = true;
+  });
+
   it("permite guardar explícitamente Pista y Disponible para calendarios nuevos", async () => {
     renderList();
     const userEvent = await import("@testing-library/user-event");

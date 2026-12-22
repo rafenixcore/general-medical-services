@@ -4,7 +4,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
-from backend.app.api.dependencies import require_permission, require_ready_user
+from backend.app.api.dependencies import require_permission, require_ready_user, require_superadmin
 from backend.app.application.calendars.assignment_service import AssignmentService
 from backend.app.application.calendars.errors import CalendarServiceError
 from backend.app.application.calendars.generation_service import GenerationService
@@ -314,7 +314,7 @@ def list_calendars(
 
 @router.get("/area-policy", response_model=AreaPolicyRead)
 def get_area_policy(
-    _user: Annotated[UserModel, Depends(require_permission("manage_calendars"))],
+    _user: Annotated[UserModel, Depends(require_superadmin)],
     service: Annotated[CalendarService, Depends(get_calendar_service)],
 ) -> AreaPolicyRead:
     return AreaPolicyRead(new_calendar_area_policy=service.get_new_calendar_area_policy())
@@ -323,7 +323,7 @@ def get_area_policy(
 @router.put("/area-policy", response_model=AreaPolicyRead)
 def set_area_policy(
     payload: SetAreaPolicyRequest,
-    current_user: Annotated[UserModel, Depends(require_permission("manage_calendars"))],
+    current_user: Annotated[UserModel, Depends(require_superadmin)],
     service: Annotated[CalendarService, Depends(get_calendar_service)],
     session: Annotated[Session, Depends(get_db_session)],
 ) -> AreaPolicyRead:

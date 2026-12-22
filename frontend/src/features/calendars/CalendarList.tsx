@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarPlus } from "lucide-react";
 import { CalendarRead, calendarsApi } from "../../api/calendars";
 import { ApiError } from "../../api/client";
+import { useAuth } from "../../context/AuthContext";
 
 const MONTHS = [
   "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
@@ -28,6 +29,8 @@ interface Props {
 }
 
 export function CalendarList({ onSelect }: Props) {
+  const { currentUser } = useAuth();
+  const isSuperadmin = Boolean(currentUser?.is_superadmin);
   const queryClient = useQueryClient();
   const [showForm, setShowForm] = useState(false);
   const [formMonth, setFormMonth] = useState(new Date().getMonth() + 1);
@@ -38,7 +41,7 @@ export function CalendarList({ onSelect }: Props) {
     queryKey: ["calendars"],
     queryFn: () => calendarsApi.list(),
   });
-  const { data: areaPolicy } = useQuery({ queryKey: ["calendar-area-policy"], queryFn: calendarsApi.getAreaPolicy });
+  const { data: areaPolicy } = useQuery({ queryKey: ["calendar-area-policy"], queryFn: calendarsApi.getAreaPolicy, enabled: isSuperadmin });
   const { data: emptyDrafts = [] } = useQuery({
     queryKey: ["empty-draft-calendars", calendars.map(c => c.id)],
     enabled: calendars.length > 0,
@@ -88,26 +91,24 @@ export function CalendarList({ onSelect }: Props) {
         </button>
       </div>
 
-      <section aria-labelledby="calendar-area-policy-heading" style={{ marginBottom: "1rem", padding: "0.85rem 1rem", border: "1px solid #e2e8f0", borderRadius: 8 }}>
-        <h3 id="calendar-area-policy-heading" style={{ margin: "0 0 0.6rem", fontSize: 15 }}>Áreas para calendarios nuevos</h3>
-        <div style={{ display: "flex", gap: "1rem", flexWrap: "wrap" }}>
-          <label><input type="radio" name="new-calendar-area-policy" checked={(selectedPolicy ?? areaPolicy?.new_calendar_area_policy) === "three_areas"} onChange={() => setSelectedPolicy("three_areas")} /> Emergencia, Pista y Disponible</label>
-          <label><input type="radio" name="new-calendar-area-policy" checked={(selectedPolicy ?? areaPolicy?.new_calendar_area_policy) === "pista_disponible"} onChange={() => setSelectedPolicy("pista_disponible")} /> Pista y Disponible</label>
+      {isSuperadmin && <section className="calendar-policy" aria-labelledby="calendar-area-policy-heading">
+        <div className="calendar-policy-copy"><div><p className="calendar-policy-eyebrow">CONFIGURACIÓN GLOBAL</p><h3 id="calendar-area-policy-heading">Áreas para calendarios nuevos</h3></div><p>Define qué áreas estarán disponibles al crear periodos nuevos.</p></div>
+        <div className="calendar-policy-options" role="radiogroup" aria-label="Áreas para calendarios nuevos">
+          <button type="button" role="radio" aria-checked={(selectedPolicy ?? areaPolicy?.new_calendar_area_policy) === "three_areas"} className={`calendar-policy-option${(selectedPolicy ?? areaPolicy?.new_calendar_area_policy) === "three_areas" ? " is-selected" : ""}`} onClick={() => setSelectedPolicy("three_areas")}>
+            <span className="calendar-policy-indicator" aria-hidden="true" /><span><strong>Emergencia, Pista y Disponible</strong><small>Calendario con las tres áreas de servicio</small></span>
+          </button>
+          <button type="button" role="radio" aria-checked={(selectedPolicy ?? areaPolicy?.new_calendar_area_policy) === "pista_disponible"} className={`calendar-policy-option${(selectedPolicy ?? areaPolicy?.new_calendar_area_policy) === "pista_disponible" ? " is-selected" : ""}`} onClick={() => setSelectedPolicy("pista_disponible")}>
+            <span className="calendar-policy-indicator" aria-hidden="true" /><span><strong>Pista y Disponible</strong><small>Calendario sin el área de Emergencia</small></span>
+          </button>
         </div>
-        {emptyDrafts.length > 0 && (
-          <label style={{ display: "block", marginTop: "0.65rem", fontSize: 13 }}>
-            Aplicar también a un calendario vacío en borrador
-            <select value={draftCalendarId} onChange={e => setDraftCalendarId(e.target.value)} style={{ marginLeft: 8 }}>
-              <option value="">Solo calendarios nuevos</option>
-              {emptyDrafts.map(c => <option key={c.id} value={c.id}>{MONTHS[c.month - 1]} {c.year}</option>)}
-            </select>
-          </label>
-        )}
-        <button className="btn-primary" style={{ marginTop: "0.65rem" }} disabled={!selectedPolicy || policyMutation.isPending} onClick={() => policyMutation.mutate()}>
-          {policyMutation.isPending ? "Guardando…" : "Guardar política"}
-        </button>
-        {policyMessage && <p role="status" style={{ margin: "0.5rem 0 0", fontSize: 13 }}>{policyMessage}</p>}
-      </section>
+        <div className="calendar-policy-footer">
+          {emptyDrafts.length > 0 && <label className="calendar-policy-draft">Aplicar también a
+            <select value={draftCalendarId} onChange={e => setDraftCalendarId(e.target.value)}><option value="">Solo calendarios nuevos</option>{emptyDrafts.map(c => <option key={c.id} value={c.id}>{MONTHS[c.month - 1]} {c.year}</option>)}</select>
+          </label>}
+          <button className="btn-primary" disabled={!selectedPolicy || policyMutation.isPending} onClick={() => policyMutation.mutate()}>{policyMutation.isPending ? "Guardando…" : "Guardar política"}</button>
+        </div>
+        {policyMessage && <p role="status" className="calendar-policy-message">{policyMessage}</p>}
+      </section>}
 
       {showForm && (
         <div style={{ background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: 8, padding: "1rem", marginBottom: "1rem" }}>

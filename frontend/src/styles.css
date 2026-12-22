@@ -582,6 +582,83 @@ button {
 .btn-ghost.btn-danger { color: #991b1b; border-color: #fecaca; }
 .btn-ghost.btn-danger:hover { background: #fee2e2; }
 
+/* Medical roster and calendar area administration */
+.doctors-tabs {
+  display: flex; gap: 4px; overflow-x: auto; margin: 0 0 20px;
+  border-bottom: 1px solid #dbe3ec; scrollbar-width: thin;
+}
+.doctors-tab {
+  min-height: 40px; padding: 0 15px; flex: 0 0 auto;
+  color: #526176; background: transparent; border: 0; border-bottom: 2px solid transparent;
+  font: inherit; font-size: 0.88rem; font-weight: 650; cursor: pointer;
+}
+.doctors-tab:hover { color: #075985; background: #f8fafc; }
+.doctors-tab.is-active { color: #075985; border-bottom-color: #0284c7; }
+.doctors-tab:focus-visible, .calendar-policy-option:focus-visible { outline: 3px solid #7dd3fc; outline-offset: 2px; }
+.emergency-roster { color: #26364a; }
+.emergency-roster-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; padding: 0 0 16px; border-bottom: 1px solid #e8edf3; }
+.emergency-roster-header h3 { margin: 2px 0 5px; color: #172b45; font-size: 1.2rem; }
+.emergency-roster-header p:not(.emergency-roster-eyebrow) { margin: 0; color: #64748b; font-size: 0.88rem; line-height: 1.5; }
+.emergency-roster-eyebrow, .calendar-policy-eyebrow { margin: 0; color: #64748b; font-size: 0.68rem; font-weight: 750; letter-spacing: 0.09em; }
+.emergency-roster-count { flex: 0 0 auto; padding: 6px 11px; color: #075985; background: #eff8ff; border: 1px solid #cbe7f8; border-radius: 999px; font-size: 0.78rem; font-weight: 700; }
+.emergency-roster-add { position: relative; max-width: 520px; padding: 16px 0; }
+.emergency-add-trigger { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px; border-radius: 7px; font-weight: 700; }
+.emergency-add-panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 7px; }
+.emergency-add-panel-heading > label { color: #334155; font-size: 0.83rem; font-weight: 700; }
+.emergency-add-cancel { min-height: 30px; padding: 3px 8px; color: #526176; font-size: 0.8rem; }
+.emergency-roster-add > label { display: block; margin-bottom: 7px; color: #334155; font-size: 0.83rem; font-weight: 700; }
+.emergency-search-wrap { display: flex; align-items: center; gap: 9px; min-height: 40px; padding: 0 11px; color: #64748b; background: #fff; border: 1px solid #cbd5e1; border-radius: 7px; }
+.emergency-search-wrap:focus-within { border-color: #0284c7; box-shadow: 0 0 0 3px #e0f2fe; }
+.emergency-search-wrap input { width: 100%; padding: 8px 0; color: #1e293b; background: transparent; border: 0; outline: 0; font: inherit; font-size: 0.88rem; }
+.emergency-doctor-options { position: absolute; z-index: 4; top: calc(100% - 9px); right: 0; left: 0; max-height: 260px; overflow: auto; margin: 0; padding: 5px; list-style: none; background: #fff; border: 1px solid #d7e0e9; border-radius: 8px; box-shadow: 0 12px 28px #172b451c; }
+.emergency-doctor-options button { display: flex; justify-content: space-between; align-items: center; width: 100%; padding: 9px 10px; color: #26364a; background: #fff; border: 0; border-radius: 5px; text-align: left; cursor: pointer; }
+.emergency-doctor-options button:hover { background: #f0f8fc; }
+.emergency-doctor-options button span { display: grid; gap: 3px; }
+.emergency-doctor-options button small { color: #64748b; font-size: 0.75rem; }
+.emergency-search-empty, .emergency-feedback { margin: 8px 0 0; color: #526176; font-size: 0.82rem; }
+.emergency-feedback { padding: 9px 11px; background: #f0f9ff; border-left: 3px solid #0284c7; border-radius: 4px; }
+.emergency-roster-empty { display: grid; gap: 5px; padding: 22px; color: #475569; background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 8px; font-size: 0.88rem; }
+.emergency-roster-empty span { color: #64748b; }
+.emergency-table-wrap { overflow-x: auto; border: 1px solid #e2e8f0; border-radius: 8px; }
+.emergency-table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+.emergency-table th { padding: 10px 13px; color: #526176; background: #f8fafc; border-bottom: 1px solid #e2e8f0; font-size: 0.72rem; font-weight: 750; letter-spacing: 0.035em; text-align: left; }
+.emergency-table td { padding: 11px 13px; border-bottom: 1px solid #edf1f5; }
+.emergency-table tbody tr:last-child td { border-bottom: 0; }
+.emergency-table tbody tr:hover { background: #fbfdff; }
+.emergency-status { display: inline-block; padding: 3px 8px; color: #64748b; background: #f1f5f9; border-radius: 999px; font-size: 0.73rem; font-weight: 700; }
+.emergency-status.is-active { color: #166534; background: #ecfdf3; }
+.emergency-action-cell { text-align: right; }
+.emergency-remove { min-height: 30px; }
+.calendar-policy { margin-bottom: 1rem; padding: 15px 17px; background: linear-gradient(120deg, #fff 0%, #f8fbfd 100%); border: 1px solid #dce6ef; border-radius: 9px; box-shadow: 0 2px 6px #0f172a08; }
+.calendar-policy-copy { display: flex; justify-content: space-between; align-items: flex-end; gap: 18px; margin-bottom: 12px; }
+.calendar-policy-copy h3 { margin: 3px 0 0; color: #172b45; font-size: 0.98rem; }
+.calendar-policy-copy > p { max-width: 340px; margin: 0; color: #64748b; font-size: 0.78rem; text-align: right; }
+.calendar-policy-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+.calendar-policy-option { display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 9px 12px; color: #334155; background: #fff; border: 1px solid #dbe3ec; border-radius: 7px; text-align: left; cursor: pointer; }
+.calendar-policy-option:hover { border-color: #94c8e1; }
+.calendar-policy-option.is-selected { background: #f3faff; border-color: #0284c7; box-shadow: inset 0 0 0 1px #0284c7; }
+.calendar-policy-option > span:last-child { display: grid; gap: 3px; }
+.calendar-policy-option strong { font-size: 0.82rem; }
+.calendar-policy-option small { color: #64748b; font-size: 0.72rem; }
+.calendar-policy-indicator { display: grid; place-items: center; width: 17px; height: 17px; flex: 0 0 auto; border: 1px solid #9aa9b9; border-radius: 50%; }
+.calendar-policy-option.is-selected .calendar-policy-indicator { border: 5px solid #0284c7; }
+.calendar-policy-footer { display: flex; justify-content: flex-end; align-items: center; gap: 12px; margin-top: 11px; }
+.calendar-policy-draft { display: flex; align-items: center; gap: 7px; margin-right: auto; color: #526176; font-size: 0.78rem; }
+.calendar-policy-draft select { min-height: 32px; padding: 4px 8px; color: #334155; background: #fff; border: 1px solid #cbd5e1; border-radius: 5px; font: inherit; }
+.calendar-policy-footer .btn-primary { min-height: 33px; font-size: 0.81rem; }
+.calendar-policy-message { margin: 8px 0 0; color: #166534; font-size: 0.8rem; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+@media (max-width: 680px) {
+  .calendar-policy-copy { display: block; }
+  .calendar-policy-copy > p { margin-top: 5px; text-align: left; }
+  .calendar-policy-options { grid-template-columns: 1fr; }
+  .calendar-policy-footer { align-items: stretch; flex-direction: column; }
+  .calendar-policy-draft { align-items: flex-start; flex-direction: column; }
+  .emergency-roster-header { align-items: flex-start; }
+  .emergency-table th:nth-child(3), .emergency-table td:nth-child(3) { display: none; }
+  .emergency-table th, .emergency-table td { padding: 9px 8px; }
+}
+
 .btn-icon {
   display: grid; place-items: center;
   width: 32px; height: 32px; padding: 0;
